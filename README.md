@@ -6,7 +6,7 @@ An Android app that lists your apps with two switches each: **Background data** 
 
 ## Set up, once
 
-Needs Android 11 or later, and Wi-Fi.
+Made for Android 17, over Wi-Fi. It also installs on Android 16.
 
 1. Install `background-control.apk` from [Releases](../../releases).
 2. Turn on Developer options: in **About phone**, tap **Build number** 7 times.

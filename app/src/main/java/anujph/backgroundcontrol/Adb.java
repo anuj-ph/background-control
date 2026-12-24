@@ -20,8 +20,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.KeyFactory;
@@ -31,12 +29,7 @@ import java.security.PrivateKey;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.security.spec.PKCS8EncodedKeySpec;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Date;
-import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -110,48 +103,21 @@ final class Adb extends AbsAdbConnectionManager {
         }
         long end = System.currentTimeMillis() + millis;
         while (System.currentTimeMillis() < end) {
+            // Android can announce an old port for a moment, and only says so once, so look again after each failure
             LinkedBlockingQueue<Integer> ports = new LinkedBlockingQueue<>();
             AdbMdns find = new AdbMdns(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT, (host, port) -> { if (port > 0) ports.add(port); });
             find.start();
-            Integer port;
-            try { port = ports.poll(5, TimeUnit.SECONDS); } finally { find.stop(); }
-            if (port == null) continue;
-            if (reach(port)) return true;
-            // Some versions go on announcing the last port for minutes, so look for the new one
-            for (int other : openPorts()) if (other != port && System.currentTimeMillis() < end && reach(other)) return true;
+            try {
+                Integer port = ports.poll(5, TimeUnit.SECONDS);
+                if (port != null && (connect("127.0.0.1", port) || isConnected())) return true;
+            } catch (IOException e) {
+                android.util.Log.w("Adb", "Could not connect: " + e.getMessage());
+            } finally {
+                find.stop();
+            }
             Thread.sleep(500);
         }
         return false;
-    }
-
-    private boolean reach(int port) throws AdbPairingRequiredException, InterruptedException {
-        try {
-            return connect("127.0.0.1", port) || isConnected();
-        } catch (IOException e) {
-            android.util.Log.w("Adb", "Could not connect to " + port);
-            return false;
-        }
-    }
-
-    /** Ports open on this phone, in the range Android picks from. */
-    private static List<Integer> openPorts() throws InterruptedException {
-        List<Integer> open = Collections.synchronizedList(new ArrayList<>());
-        ExecutorService pool = Executors.newFixedThreadPool(8);
-        for (int from = 30_000; from < 61_000; from += 1000) {
-            int first = from;
-            pool.execute(() -> {
-                for (int p = first; p < first + 1000; p++) {
-                    try (Socket s = new Socket()) {
-                        s.connect(new InetSocketAddress("127.0.0.1", p), 200);
-                        open.add(p);
-                    } catch (IOException closed) { }
-                }
-            });
-        }
-        pool.shutdown();
-        pool.awaitTermination(15, TimeUnit.SECONDS);
-        android.util.Log.w("Adb", "Open ports: " + open);
-        return new ArrayList<>(open);
     }
 
     /** After the first connection the app may switch Wireless debugging itself, so it is only on while in use. */
