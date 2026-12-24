@@ -91,11 +91,9 @@ print(r.stdout, r.stderr)
 sh('logcat -G 16M')
 sh(f'am start -W -n {APP}/.MainActivity')
 time.sleep(10); shot('setup')
-# With Developer options switched off, the way a person does it
+# With Developer options off. The real switch would also cut adb
 sh(f'pm grant {APP} android.permission.POST_NOTIFICATIONS')
-sh('am start -W -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS'); time.sleep(4)
-tap('Use developer options'); time.sleep(2)
-print('Developer options now', sh('settings get global development_settings_enabled').strip())
+sh('settings put global development_settings_enabled 0')
 sh('input keyevent HOME'); time.sleep(5); sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3); shot('off-setup')
 tap('Pair'); time.sleep(4); shot('off-pair')
 print('Pair with them off opens:', [n.get('text') for n in screen() if n.get('text')][:10])
