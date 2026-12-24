@@ -101,25 +101,23 @@ final class Adb extends AbsAdbConnectionManager {
             Settings.Global.putInt(app.getContentResolver(), WIFI, 1);
             prefs(app).edit().putBoolean("ours", true).apply();
         }
-        LinkedBlockingQueue<Integer> ports = new LinkedBlockingQueue<>();
-        AdbMdns find = new AdbMdns(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT, (host, port) -> { if (port > 0) ports.add(port); });
-        find.start();
-        try {
-            long end = System.currentTimeMillis() + millis;
-            for (long left; (left = end - System.currentTimeMillis()) > 0; ) {
-                Integer port = ports.poll(left, TimeUnit.MILLISECONDS);
-                if (port == null) return false;
-                try {
-                    // An old port can still be announced for a moment, so keep looking after a failure
-                    if (connect("127.0.0.1", port) || isConnected()) return true;
-                } catch (IOException e) {
-                    android.util.Log.w("Adb", "Port " + port, e);
-                }
+        long end = System.currentTimeMillis() + millis;
+        while (System.currentTimeMillis() < end) {
+            // Android can announce an old port for a moment, and only says so once, so look again after each failure
+            LinkedBlockingQueue<Integer> ports = new LinkedBlockingQueue<>();
+            AdbMdns find = new AdbMdns(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT, (host, port) -> { if (port > 0) ports.add(port); });
+            find.start();
+            try {
+                Integer port = ports.poll(5, TimeUnit.SECONDS);
+                if (port != null && (connect("127.0.0.1", port) || isConnected())) return true;
+            } catch (IOException e) {
+                android.util.Log.w("Adb", "Could not connect: " + e.getMessage());
+            } finally {
+                find.stop();
             }
-            return false;
-        } finally {
-            find.stop();
+            Thread.sleep(500);
         }
+        return false;
     }
 
     /** After the first connection the app may switch Wireless debugging itself, so it is only on while in use. */

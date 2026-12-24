@@ -24,7 +24,7 @@ Needs Android 11 or later, and Wi-Fi.
 
 ## Why it needs Wireless debugging
 
-Android doesn't let one app change these settings for another. Wireless debugging lets this app ask as you. The app turns it on when you open the app and off when you leave.
+Android doesn't let one app change these settings for another. Wireless debugging lets this app ask as you. The app turns it on when you open the app and off when you leave. While it is on, Android shows a **Wireless debugging connected** notification.
 
 Android forgets a pairing that isn't used for 7 days. To keep it, turn on **Disable adb authorisation timeout** in Developer options.
 

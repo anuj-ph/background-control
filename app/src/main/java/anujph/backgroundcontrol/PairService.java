@@ -12,6 +12,7 @@ import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.SystemClock;
 import android.util.Log;
 
 import io.github.muntashirakon.adb.android.AdbMdns;
@@ -58,8 +59,10 @@ public class PairService extends Service {
             next = ask("That didn't work. Get a new code and try again");
         }
         busy = false;
-        getSystemService(NotificationManager.class).notify(ID, next);
+        startForeground(ID, next, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
         if (done) {
+            // Stopping at once can leave the old notification showing
+            SystemClock.sleep(1500);
             stopForeground(STOP_FOREGROUND_DETACH);
             stopSelf();
         }
