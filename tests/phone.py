@@ -24,7 +24,7 @@ def fail(why):
     open('phone/logcat.txt', 'w').write(subprocess.run(['adb', 'logcat', '-d'], capture_output=True, text=True, errors='replace').stdout)
     print('On screen:', [t for n in screen() for t in (n.get('text'), n.get('content-desc')) if t])
     log = open('phone/logcat.txt').read().splitlines()
-    print(*[l for l in log if re.search(r'AndroidRuntime|PairService|W/Adb|W Adb |W Main |adbd|AdbDebugging', l)][-60:], sep='\n')
+    print(*[l for l in log if re.search(r' E AndroidRuntime| [WE] (PairService|Adb|Main|System.err) *:|AdbDebuggingManager|AdbService|ForegroundService.*backgroundcontrol|START u0.*(backgroundcontrol|settings)|adbd *:.*(pair|tls|TLS|auth)', l)][-70:], sep='\n')
     sys.exit('FAILED: ' + why)
 
 
@@ -72,15 +72,17 @@ sh('settings put global development_settings_enabled 1')
 sh('input keyevent 82')
 r = subprocess.run(['adb', 'install', 'app/build/outputs/apk/release/app-release.apk'], capture_output=True, text=True)
 print(r.stdout, r.stderr)
+sh('logcat -G 16M')
 sh(f'am start -W -n {APP}/.MainActivity')
 time.sleep(3); shot('setup')
 tap('Pair')
 tap('Allow', tries=4, need=False)
-time.sleep(2); shot('developer-options')
-for _ in range(12):
+time.sleep(4); shot('developer-options')
+print('After Pair:', [n.get('text') for n in screen() if n.get('text')][:12])
+for _ in range(25):
     n = find('Wireless debugging', tries=2, need=False)
     if n is not None: break
-    sh('input swipe 500 1700 500 700 400')
+    sh('input swipe 500 1700 500 900 1500')
 if n is None: fail('no Wireless debugging row')
 press(n)
 tap('Use wireless debugging')
