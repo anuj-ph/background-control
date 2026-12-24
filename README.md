@@ -6,11 +6,11 @@ An Android app that lists your apps with two switches each: **Background data** 
 
 ## Set up, once
 
-Needs Android 11 or later, and Wi-Fi.
+Made for Android 17, over Wi-Fi. It also installs on Android 16.
 
 1. Install `background-control.apk` from [Releases](../../releases).
 2. Turn on Developer options: in **About phone**, tap **Build number** 7 times.
-3. In the app, tap **Pair**. Open **Wireless debugging** and turn it on.
+3. In the app, tap **Pair**. Open **Wireless debugging** and turn it on. Tick **Always allow on this network**, or Android asks every time.
 4. Tap **Pair device with pairing code**, pull down the notifications and type the code there.
 
 ## Use
@@ -19,11 +19,12 @@ Needs Android 11 or later, and Wi-Fi.
 - Tap an app to open its App info page.
 - **Background data** off stops mobile data and other metered networks in the background. Android still allows Wi-Fi.
 - **Background usage** off can delay notifications and stop alarms, music or syncing in that app.
+- On a new Wi-Fi network, Android asks once more.
 - A greyed-out switch is one Android won't let change.
 
 ## Why it needs Wireless debugging
 
-Android doesn't let one app change these settings for another. Wireless debugging lets this app ask as you. The app turns it on when you open the app and off when you leave.
+Android doesn't let one app change these settings for another. Wireless debugging lets this app ask as you. The app turns it on when you open the app and off when you leave. While it is on, Android shows a **Wireless debugging connected** notification.
 
 Android forgets a pairing that isn't used for 7 days. To keep it, turn on **Disable adb authorisation timeout** in Developer options.
 
