@@ -143,7 +143,7 @@ def switch(which):
 
 
 until('Connected', lambda: any('background data' in (n.get('content-desc') or '') and n.get('enabled') == 'true' for n in screen()), 40)
-shot('list')
+time.sleep(10); shot('list')  # Android's own notification covers the top for a moment
 press(find('Search apps')); sh(f'input text {name}'); time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
 for which, off in ('data', data_off), ('usage', usage_off):
     if off(): fail(f'{which} already off')
