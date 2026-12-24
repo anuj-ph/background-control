@@ -85,6 +85,12 @@ final class Adb extends AbsAdbConnectionManager {
         return c.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED;
     }
 
+    static void turnOnDebugging(Context c) {
+        if (debuggingOn(c) || !canSwitchDebugging(c)) return;
+        Settings.Global.putInt(c.getContentResolver(), WIFI, 1);
+        prefs(c).edit().putBoolean("ours", true).apply();
+    }
+
     static boolean onWifi(Context c) {
         ConnectivityManager m = c.getSystemService(ConnectivityManager.class);
         for (Network n : m.getAllNetworks()) {
@@ -97,10 +103,7 @@ final class Adb extends AbsAdbConnectionManager {
     /** Turns Wireless debugging on if needed and connects. False if it could not connect in time. */
     boolean open(long millis) throws AdbPairingRequiredException, InterruptedException {
         if (isConnected()) return true;
-        if (!debuggingOn(app) && canSwitchDebugging(app)) {
-            Settings.Global.putInt(app.getContentResolver(), WIFI, 1);
-            prefs(app).edit().putBoolean("ours", true).apply();
-        }
+        turnOnDebugging(app);
         long end = System.currentTimeMillis() + millis;
         while (System.currentTimeMillis() < end) {
             // Android can announce an old port for a moment, and only says so once, so look again after each failure

@@ -9,9 +9,10 @@ An Android app that lists your apps with two switches each: **Background data** 
 Made for Android 17, over Wi-Fi. It also installs on Android 16.
 
 1. Install `background-control.apk` from [Releases](../../releases).
-2. Turn on Developer options: in **About phone**, tap **Build number** 7 times.
-3. In the app, tap **Pair**. Open **Wireless debugging** and turn it on. Tick **Always allow on this network**, or Android asks every time.
-4. Tap **Pair device with pairing code**, pull down the notifications and type the code there.
+2. Tap **Pair**. The app opens Wireless debugging. Turn it on and tick **Always allow on this network**, or Android asks every time.
+3. Tap **Pair device with pairing code** and type the code in the notification that pops up.
+
+If Developer options are off, tap **Build number** 7 times in **About phone** first.
 
 ## Use
 

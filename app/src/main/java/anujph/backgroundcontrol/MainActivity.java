@@ -2,6 +2,7 @@ package anujph.backgroundcontrol;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -10,6 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Process;
 import android.provider.Settings;
+import android.service.quicksettings.TileService;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Log;
@@ -55,7 +57,7 @@ public class MainActivity extends Activity {
     private Limits limits;
     private boolean started;
     private TextView message;
-    private Button action;
+    private Button action, more;
     private EditText search;
     private CheckBox system;
 
@@ -66,6 +68,8 @@ public class MainActivity extends Activity {
         getWindow().getInsetsController().setSystemBarsAppearance(getResources().getConfiguration().isNightModeActive() ? 0 : dark, dark);
         message = findViewById(R.id.message);
         action = findViewById(R.id.action);
+        more = findViewById(R.id.more);
+        more.setOnClickListener(v -> open(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)));
         search = findViewById(R.id.search);
         system = findViewById(R.id.system);
         ListView list = findViewById(R.id.list);
@@ -132,7 +136,7 @@ public class MainActivity extends Activity {
     private void connect() {
         if (!Adb.prefs(this).getBoolean("paired", false)) { setUp(); return; }
         if (!Adb.onWifi(this)) { say("Connect to Wi-Fi to change settings. Android only allows this over Wi-Fi.", "Try again", this::connect); return; }
-        if (!Adb.debuggingOn(this) && !Adb.canSwitchDebugging(this)) { say("Turn on Wireless debugging in Developer options.", "Open settings", this::developerOptions); return; }
+        if (!Adb.debuggingOn(this) && !Adb.canSwitchDebugging(this)) { say("Turn on Wireless debugging in Developer options.", "Open settings", this::wirelessDebugging); return; }
         say("Connecting…", null, null);
         shell.execute(() -> {
             try {
@@ -180,12 +184,18 @@ public class MainActivity extends Activity {
 
     private void ui(Runnable r) { runOnUiThread(() -> { if (started) r.run(); }); }
 
+    /** Asks only for what is still missing. */
     private void setUp() {
+        if (!Adb.onWifi(this)) { say("Connect to Wi-Fi to set up. Android only allows this over Wi-Fi.", "Try again", this::connect); return; }
+        boolean canTurnOn = Adb.debuggingOn(this) || Adb.canSwitchDebugging(this);
+        int n = 1;
+        String steps = canTurnOn ? "" : n++ + ". Turn on Wireless debugging and tick Always allow on this network.\n";
+        steps += n++ + ". Tap Pair device with pairing code.\n" + n + ". Type the code in the notification that pops up.";
+        say("Pair once to use the switches. Tap Pair, then:\n\n" + steps, "Pair", this::pair);
         if (Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 0) {
-            say("One-time setup\n\nFirst turn on Developer options: in About phone, tap Build number 7 times. Then come back here.", "Open About phone", () -> open(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)));
-            return;
+            message.append("\n\nAndroid says Developer options are off. If Pair doesn't open them, tap Build number 7 times in About phone.");
+            more.setVisibility(View.VISIBLE);
         }
-        say("One-time setup, on Wi-Fi\n\n1. Tap Pair, then open Wireless debugging and turn it on. Tick Always allow on this network.\n2. Tap Pair device with pairing code.\n3. Pull down the notifications and type the code there.", "Pair", this::pair);
     }
 
     private void pair() {
@@ -193,14 +203,25 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
             return;
         }
+        Adb.turnOnDebugging(this);
         startForegroundService(new Intent(this, PairService.class));
-        developerOptions();
+        wirelessDebugging();
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] asked, int[] given) {
         if (given.length > 0 && given[0] == PackageManager.PERMISSION_GRANTED) pair();
         else say("Pairing needs notifications, because the code is typed into one.", "Allow notifications",
                 () -> open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
+    }
+
+    /** Opens the Wireless debugging page the way its Quick Settings tile does. */
+    private void wirelessDebugging() {
+        try {
+            startActivity(new Intent(TileService.ACTION_QS_TILE_PREFERENCES).setPackage("com.android.settings").putExtra(Intent.EXTRA_COMPONENT_NAME,
+                    new ComponentName("com.android.settings", "com.android.settings.development.qstile.DevelopmentTiles$WirelessDebugging")));
+        } catch (RuntimeException e) {
+            developerOptions();
+        }
     }
 
     private void developerOptions() {
@@ -218,6 +239,7 @@ public class MainActivity extends Activity {
         message.setText(text);
         action.setVisibility(button == null ? View.GONE : View.VISIBLE);
         action.setText(button);
+        more.setVisibility(View.GONE);
         action.setOnClickListener(v -> tap.run());
     }
 
@@ -234,9 +256,9 @@ public class MainActivity extends Activity {
             boolean ready = limits != null, locked = ready && limits.locked.contains(a.pkg);
             // System parts share one ID, which Android does not let be limited
             set(v.findViewById(R.id.data), a.name + ", background data", ready && a.uid % 100_000 >= Process.FIRST_APPLICATION_UID,
-                    !ready || !limits.dataOff.contains(a.uid), on -> change(Limits.data(a.uid, on)));
+                    ready && !limits.dataOff.contains(a.uid), on -> change(Limits.data(a.uid, on)));
             set(v.findViewById(R.id.usage), a.name + ", background usage", ready && !locked,
-                    !ready || locked || !limits.usageOff.contains(a.pkg), on -> change(Limits.usage(a.pkg, USER, a.targetSdk, on)));
+                    ready && (locked || !limits.usageOff.contains(a.pkg)), on -> change(Limits.usage(a.pkg, USER, a.targetSdk, on)));
             return v;
         }
 
@@ -244,7 +266,6 @@ public class MainActivity extends Activity {
             s.setOnCheckedChangeListener(null);
             s.setContentDescription(label);
             s.setEnabled(enabled);
-            s.setVisibility(limits == null ? View.INVISIBLE : View.VISIBLE);
             s.setChecked(on);
             s.setOnCheckedChangeListener((CompoundButton b, boolean now) -> changed.accept(now));
         }
