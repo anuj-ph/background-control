@@ -22,6 +22,9 @@ def fail(why):
     shot('failed')
     open('phone/screen.xml', 'w').write(sh('cat /sdcard/ui.xml'))
     open('phone/logcat.txt', 'w').write(subprocess.run(['adb', 'logcat', '-d'], capture_output=True, text=True, errors='replace').stdout)
+    print('On screen:', [t for n in screen() for t in (n.get('text'), n.get('content-desc')) if t])
+    log = open('phone/logcat.txt').read().splitlines()
+    print(*[l for l in log if re.search(r'AndroidRuntime|PairService|W/Adb|W Adb |W Main |adbd|AdbDebugging', l)][-60:], sep='\n')
     sys.exit('FAILED: ' + why)
 
 
