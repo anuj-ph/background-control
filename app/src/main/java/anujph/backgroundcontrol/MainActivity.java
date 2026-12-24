@@ -135,8 +135,8 @@ public class MainActivity extends Activity {
         shell.execute(() -> {
             try {
                 Adb adb = Adb.get(this);
-                if (!adb.open(20_000)) {
-                    ui(() -> say("Couldn't connect. If Android asked to allow wireless debugging on this network, allow it and try again.", "Try again", this::connect));
+                if (!adb.open(30_000)) {
+                    ui(() -> say("Couldn't connect. If Android asks about wireless debugging, tick Always allow on this network, then Allow.", "Try again", this::connect));
                     return;
                 }
                 adb.takeOver();
@@ -183,7 +183,7 @@ public class MainActivity extends Activity {
             say("One-time setup\n\nFirst turn on Developer options: in About phone, tap Build number 7 times. Then come back here.", "Open About phone", () -> open(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)));
             return;
         }
-        say("One-time setup, on Wi-Fi\n\n1. Tap Pair, then open Wireless debugging and turn it on.\n2. Tap Pair device with pairing code.\n3. Pull down the notifications and type the code there.", "Pair", this::pair);
+        say("One-time setup, on Wi-Fi\n\n1. Tap Pair, then open Wireless debugging and turn it on. Tick Always allow on this network.\n2. Tap Pair device with pairing code.\n3. Pull down the notifications and type the code there.", "Pair", this::pair);
     }
 
     private void pair() {

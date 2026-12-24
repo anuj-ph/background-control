@@ -1,5 +1,5 @@
 """Pairs the app on an emulator the way a person would, flips both switches and asks Android what changed."""
-import os, re, subprocess, sys, time
+import base64, io, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
 APP = 'anujph.backgroundcontrol'
@@ -16,6 +16,11 @@ def shot(name):
     shots += 1
     with open(f'phone/{shots:02}-{name}.png', 'wb') as f:
         f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
+    if name in ('setup', 'list', 'off', 'dark', 'failed'):  # small copy in the log
+        from PIL import Image
+        small = io.BytesIO()
+        Image.open(f.name).convert('RGB').resize((400, 889)).save(small, 'JPEG', quality=55)
+        print(f'SHOT {name} ' + base64.b64encode(small.getvalue()).decode())
 
 
 def fail(why):
@@ -54,6 +59,7 @@ def find(pattern, tries=15, need=True):
 def press(n):
     a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
     sh(f'input tap {(a + c) // 2} {(b + d) // 2}')
+    print('Tapped', n.get('text') or n.get('content-desc'), n.get('bounds'), flush=True)
     time.sleep(1.5)
 
 
@@ -84,7 +90,7 @@ r = subprocess.run(['adb', 'install', 'app/build/outputs/apk/release/app-release
 print(r.stdout, r.stderr)
 sh('logcat -G 16M')
 sh(f'am start -W -n {APP}/.MainActivity')
-time.sleep(3); shot('setup')
+time.sleep(10); shot('setup')
 tap('Pair')
 for _ in range(4):
     if tap('Allow', tries=3, need=False) is None: break
@@ -97,6 +103,7 @@ for _ in range(25):
 if n is None: fail('no Wireless debugging row')
 press(n)
 tap('Use wireless debugging')
+tap('Always allow on this network', tries=8, need=False)
 tap('Allow', tries=4, need=False)
 until('Wireless debugging is on', lambda: sh('settings get global adb_wifi_enabled').strip() == '1', 15)
 tap('Pair device with pairing code')
