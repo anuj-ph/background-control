@@ -214,20 +214,19 @@ public class MainActivity extends Activity {
                 () -> open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
     }
 
-    /** Opens the Wireless debugging page the way its Quick Settings tile does. */
+    /** Opens the Wireless debugging page, or Developer options scrolled to its row. */
     private void wirelessDebugging() {
+        Bundle row = new Bundle();
+        row.putString(":settings:fragment_args_key", "toggle_adb_wireless");
+        Intent i = new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key", "toggle_adb_wireless").putExtra(":settings:show_fragment_args", row);
         try {
-            startActivity(new Intent(TileService.ACTION_QS_TILE_PREFERENCES).setPackage("com.android.settings").putExtra(Intent.EXTRA_COMPONENT_NAME,
-                    new ComponentName("com.android.settings", "com.android.settings.development.qstile.DevelopmentTiles$WirelessDebugging")));
+            // What its Quick Settings tile sends
+            startActivity(new Intent(i).setAction(TileService.ACTION_QS_TILE_PREFERENCES)
+                    .setClassName("com.android.settings", "com.android.settings.Settings$DevelopmentSettingsActivity")
+                    .putExtra(Intent.EXTRA_COMPONENT_NAME, new ComponentName("com.android.settings", "com.android.settings.development.qstile.DevelopmentTiles$WirelessDebugging")));
         } catch (RuntimeException e) {
-            developerOptions();
+            open(i);
         }
-    }
-
-    private void developerOptions() {
-        Bundle highlight = new Bundle();
-        highlight.putString(":settings:fragment_args_key", "toggle_adb_wireless");
-        open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key", "toggle_adb_wireless").putExtra(":settings:show_fragment_args", highlight));
     }
 
     private void open(Intent i) {
