@@ -63,7 +63,7 @@ final class Adb extends AbsAdbConnectionManager {
             KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
             g.initialize(2048);
             KeyPair pair = g.generateKeyPair();
-            X500Name name = new X500Name("CN=Background Control");
+            X500Name name = new X500Name("CN=Stop Background Apps");
             long now = System.currentTimeMillis();
             Certificate made = new JcaX509CertificateConverter().getCertificate(new JcaX509v3CertificateBuilder(name, BigInteger.valueOf(now),
                     new Date(now - 86_400_000L), new Date(now + 30 * 365 * 86_400_000L), name, pair.getPublic())
@@ -77,7 +77,7 @@ final class Adb extends AbsAdbConnectionManager {
 
     @Override protected PrivateKey getPrivateKey() { return key; }
     @Override protected Certificate getCertificate() { return cert; }
-    @Override protected String getDeviceName() { return "Background Control"; }
+    @Override protected String getDeviceName() { return "Stop Background Apps"; }
 
     static boolean debuggingOn(Context c) { return Settings.Global.getInt(c.getContentResolver(), WIFI, 0) == 1; }
 

@@ -1,6 +1,6 @@
-<p align="center"><img src="icon.png" width="112" alt="Background Control icon"></p>
+<p align="center"><img src="icon.png" width="112" alt="Stop Background Apps icon"></p>
 
-# Background Control
+# Stop Background Apps
 
 An Android app that lists your apps with two switches each: **Background data** and **Background usage**. They are the same settings as in Android's App info, without opening each app's page.
 
@@ -8,7 +8,7 @@ An Android app that lists your apps with two switches each: **Background data** 
 
 Made for Android 17, over Wi-Fi. It also installs on Android 16.
 
-1. Install `background-control.apk` from [Releases](../../releases).
+1. Install `stop-background-apps.apk` from [Releases](../../releases).
 2. Tap **Pair**. The app opens Wireless debugging. Turn it on and tick **Always allow on this network**, or Android asks every time.
 3. Tap **Pair device with pairing code** and type the code in the notification that pops up.
 

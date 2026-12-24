@@ -2,6 +2,7 @@
 
 ## 1.1
 
+- New name: Stop Background Apps (was Background Control)
 - Setup skips what is already done and opens Wireless debugging directly
 - The box for the pairing code pops up when the code appears
 - Switches show before setup, greyed out

@@ -24,13 +24,13 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk background-control.apk
-          ls -l background-control.apk
+          cp app/build/outputs/apk/release/app-release.apk stop-background-apps.apk
+          ls -l stop-background-apps.apk
           if [ "$GITHUB_REF" = "refs/heads/main" ]; then
             grep -q versionName app/build.gradle || exit 0
             VERSION="v$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" app/build.gradle)"
             if gh release view "$VERSION" > /dev/null 2>&1; then echo "::notice::$VERSION is already released. Raise versionName to make a new release."; exit 0; fi
-            gh release create "$VERSION" background-control.apk --target "$COMMIT" --latest --title "$VERSION" --generate-notes
+            gh release create "$VERSION" stop-background-apps.apk --target "$COMMIT" --latest --title "$VERSION" --generate-notes
           else
-            gh release create "test-$GITHUB_RUN_NUMBER" background-control.apk --target "$COMMIT" --prerelease --title "Test build $GITHUB_RUN_NUMBER${PR:+ for pull request #$PR}" --notes "Test build${PR:+ for #$PR}. Tap background-control.apk to download it."
+            gh release create "test-$GITHUB_RUN_NUMBER" stop-background-apps.apk --target "$COMMIT" --prerelease --title "Test build $GITHUB_RUN_NUMBER${PR:+ for pull request #$PR}" --notes "Test build${PR:+ for #$PR}. Tap stop-background-apps.apk to download it."
           fi

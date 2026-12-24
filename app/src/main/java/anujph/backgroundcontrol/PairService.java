@@ -77,7 +77,7 @@ public class PairService extends Service {
 
     private Notification ask(String text) {
         PendingIntent reply = PendingIntent.getForegroundService(this, 1, new Intent(this, PairService.class), PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return note("Pair Background Control", text).addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), "Enter code", reply)
+        return note("Pair with Stop Background Apps", text).addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), "Enter code", reply)
                 .addRemoteInput(new RemoteInput.Builder(CODE).setLabel("6-digit code").build()).build()).build();
     }
 
