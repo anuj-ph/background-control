@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Background Control</string>
+    <string name="search">Search apps</string>
+    <string name="system">System apps</string>
+    <string name="data">Background\ndata</string>
+    <string name="usage">Background\nusage</string>
+    <string name="none">No apps found</string>
+    <color name="icon_bg">#1d3557</color>
+    <style name="App" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>
