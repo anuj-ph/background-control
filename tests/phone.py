@@ -24,7 +24,7 @@ def fail(why):
     open('phone/logcat.txt', 'w').write(subprocess.run(['adb', 'logcat', '-d'], capture_output=True, text=True, errors='replace').stdout)
     print('On screen:', [t for n in screen() for t in (n.get('text'), n.get('content-desc')) if t])
     log = open('phone/logcat.txt').read().splitlines()
-    print(*[l for l in log if re.search(r' E AndroidRuntime| [WE] (PairService|Adb|Main|System.err) *:|AdbDebuggingManager|AdbService|ForegroundService.*backgroundcontrol|START u0.*(backgroundcontrol|settings)|adbd *:.*(pair|tls|TLS|auth)', l)][-70:], sep='\n')
+    print(*[l for l in log if re.search(r' E AndroidRuntime| [WE] (PairService|Adb|Main|System.err) *:|AdbDebuggingManager.*(air|key)|ForegroundService.*backgroundcontrol|START u0.*(backgroundcontrol|settings)|adbd *:.*(pair|tls|TLS|auth)', l)][-70:], sep='\n')
     sys.exit('FAILED: ' + why)
 
 
@@ -79,6 +79,8 @@ tap('Pair')
 tap('Allow', tries=4, need=False)
 time.sleep(4); shot('developer-options')
 print('After Pair:', [n.get('text') for n in screen() if n.get('text')][:12])
+if any(n.get('package') == APP for n in screen()):  # set by a setting, not by tapping Build number
+    sh("am start -n 'com.android.settings/.Settings$DevelopmentSettingsDashboardActivity'"); time.sleep(4)
 for _ in range(25):
     n = find('Wireless debugging', tries=2, need=False)
     if n is not None: break
@@ -95,7 +97,15 @@ sh('cmd statusbar expand-notifications'); time.sleep(2); shot('notification')
 if find('Enter code', tries=3, need=False) is None:
     tap('Expand', tries=3, need=False)
 tap('Enter code')
-sh(f'input text {code}'); time.sleep(1); shot('typed')
+time.sleep(3)
+for _ in range(5):  # a slow emulator drops keys
+    for d in code: sh(f'input keyevent {7 + int(d)}')
+    time.sleep(2)
+    typed = [n.get('text') for n in screen() if 'EditText' in (n.get('class') or '')]
+    print('Typed', typed, 'for', code)
+    if code in typed: break
+    sh('input keyevent ' + ' '.join(['67'] * 14))
+shot('typed')
 if tap('Send', tries=3, need=False) is None: sh('input keyevent ENTER')
 until('Paired', lambda: any((n.get('text') or '') == 'Paired' for n in screen()), 25)
 shot('paired')
