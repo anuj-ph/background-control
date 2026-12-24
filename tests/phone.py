@@ -16,7 +16,7 @@ def shot(name):
     shots += 1
     with open(f'phone/{shots:02}-{name}.png', 'wb') as f:
         f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
-    if name in ('setup', 'list', 'off', 'dark', 'off-setup', 'code', 'failed'):  # small copy in the log
+    if name in ('setup', 'list', 'off', 'dark', 'off-setup', 'off-pair', 'code', 'failed'):  # small copy in the log
         from PIL import Image
         small = io.BytesIO()
         Image.open(f.name).convert('RGB').resize((400, 889)).save(small, 'JPEG', quality=55)
@@ -91,25 +91,35 @@ print(r.stdout, r.stderr)
 sh('logcat -G 16M')
 sh(f'am start -W -n {APP}/.MainActivity')
 time.sleep(10); shot('setup')
-# What Android opens when Developer options are off
-sh('settings put global development_settings_enabled 0'); sh('input keyevent HOME'); time.sleep(5); sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3); shot('off-setup')
-print('Developer options off:', [n.get('text') for n in screen() if n.get('text')][:8])
-sh('settings put global development_settings_enabled 1'); sh('input keyevent HOME'); time.sleep(5); sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3)
+# With Developer options switched off, the way a person does it
+sh(f'pm grant {APP} android.permission.POST_NOTIFICATIONS')
+sh('am start -W -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS'); time.sleep(4)
+tap('Use developer options'); time.sleep(2)
+print('Developer options now', sh('settings get global development_settings_enabled').strip())
+sh('input keyevent HOME'); time.sleep(5); sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3); shot('off-setup')
+tap('Pair'); time.sleep(4); shot('off-pair')
+print('Pair with them off opens:', [n.get('text') for n in screen() if n.get('text')][:10])
+sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3)
+tap('About phone'); time.sleep(3)
+for _ in range(8):
+    if find('Build number', tries=1, need=False) is not None: break
+    sh('input swipe 500 1700 500 900 800')
+n = find('Build number', tries=3)
+for _ in range(7): press(n)
+until('Build number turns Developer options on', lambda: sh('settings get global development_settings_enabled').strip() == '1', 10)
+sh('input keyevent HOME'); time.sleep(5); sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3)
 tap('Pair')
 for _ in range(4):
     if tap('Allow', tries=3, need=False) is None: break
 time.sleep(4); shot('developer-options')
 print('After Pair:', [n.get('text') for n in screen() if n.get('text')][:12])
-direct = find('Use wireless debugging', tries=4, need=False) is not None
-print('Popped straight to Wireless debugging:', direct)
-if not direct: tap('Wireless debugging', tries=3)
+tap('Wireless debugging')
 tap('Use wireless debugging')
 tap('Always allow on this network', tries=8, need=False)
 tap('Allow', tries=4, need=False)
 until('Wireless debugging is on', lambda: sh('settings get global adb_wifi_enabled').strip() == '1', 15)
 tap('Pair device with pairing code')
 time.sleep(2); shot('code')
-print('Popped up:', any(n.get('text') == 'Type the 6-digit code' for n in screen()))
 code = next((n.get('text') for n in screen() if re.fullmatch(r'\d{6}', n.get('text') or '')), None) or fail('no pairing code')
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('notification')
 if find('Enter code', tries=3, need=False) is None:

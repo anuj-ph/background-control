@@ -2,7 +2,6 @@ package anujph.backgroundcontrol;
 
 import android.Manifest;
 import android.app.Activity;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -11,7 +10,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Process;
 import android.provider.Settings;
-import android.service.quicksettings.TileService;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Log;
@@ -188,9 +186,8 @@ public class MainActivity extends Activity {
     private void setUp() {
         if (!Adb.onWifi(this)) { say("Connect to Wi-Fi to set up. Android only allows this over Wi-Fi.", "Try again", this::connect); return; }
         boolean canTurnOn = Adb.debuggingOn(this) || Adb.canSwitchDebugging(this);
-        int n = 1;
-        String steps = canTurnOn ? "" : n++ + ". Turn on Wireless debugging and tick Always allow on this network.\n";
-        steps += n++ + ". Tap Pair device with pairing code.\n" + n + ". Type the code in the notification that pops up.";
+        String steps = "1. Open Wireless debugging" + (canTurnOn ? ".\n" : ", turn it on and tick Always allow on this network.\n")
+                + "2. Tap Pair device with pairing code.\n3. Type the code in the notification that pops up.";
         say("Pair once to use the switches. Tap Pair, then:\n\n" + steps, "Pair", this::pair);
         if (Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 0) {
             message.append("\n\nAndroid says Developer options are off. If Pair doesn't open them, tap Build number 7 times in About phone.");
@@ -214,19 +211,11 @@ public class MainActivity extends Activity {
                 () -> open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
     }
 
-    /** Opens the Wireless debugging page, or Developer options scrolled to its row. */
+    /** Opens Developer options, scrolled to the Wireless debugging row. */
     private void wirelessDebugging() {
         Bundle row = new Bundle();
         row.putString(":settings:fragment_args_key", "toggle_adb_wireless");
-        Intent i = new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key", "toggle_adb_wireless").putExtra(":settings:show_fragment_args", row);
-        try {
-            // What its Quick Settings tile sends
-            startActivity(new Intent(i).setAction(TileService.ACTION_QS_TILE_PREFERENCES)
-                    .setClassName("com.android.settings", "com.android.settings.Settings$DevelopmentSettingsActivity")
-                    .putExtra(Intent.EXTRA_COMPONENT_NAME, new ComponentName("com.android.settings", "com.android.settings.development.qstile.DevelopmentTiles$WirelessDebugging")));
-        } catch (RuntimeException e) {
-            open(i);
-        }
+        open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key", "toggle_adb_wireless").putExtra(":settings:show_fragment_args", row));
     }
 
     private void open(Intent i) {
