@@ -63,7 +63,7 @@ final class Adb extends AbsAdbConnectionManager {
             KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
             g.initialize(2048);
             KeyPair pair = g.generateKeyPair();
-            X500Name name = new X500Name("CN=Background Control");
+            X500Name name = new X500Name("CN=Stop Background Apps");
             long now = System.currentTimeMillis();
             Certificate made = new JcaX509CertificateConverter().getCertificate(new JcaX509v3CertificateBuilder(name, BigInteger.valueOf(now),
                     new Date(now - 86_400_000L), new Date(now + 30 * 365 * 86_400_000L), name, pair.getPublic())
@@ -77,12 +77,18 @@ final class Adb extends AbsAdbConnectionManager {
 
     @Override protected PrivateKey getPrivateKey() { return key; }
     @Override protected Certificate getCertificate() { return cert; }
-    @Override protected String getDeviceName() { return "Background Control"; }
+    @Override protected String getDeviceName() { return "Stop Background Apps"; }
 
     static boolean debuggingOn(Context c) { return Settings.Global.getInt(c.getContentResolver(), WIFI, 0) == 1; }
 
     static boolean canSwitchDebugging(Context c) {
         return c.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    static void turnOnDebugging(Context c) {
+        if (debuggingOn(c) || !canSwitchDebugging(c)) return;
+        Settings.Global.putInt(c.getContentResolver(), WIFI, 1);
+        prefs(c).edit().putBoolean("ours", true).apply();
     }
 
     static boolean onWifi(Context c) {
@@ -97,10 +103,7 @@ final class Adb extends AbsAdbConnectionManager {
     /** Turns Wireless debugging on if needed and connects. False if it could not connect in time. */
     boolean open(long millis) throws AdbPairingRequiredException, InterruptedException {
         if (isConnected()) return true;
-        if (!debuggingOn(app) && canSwitchDebugging(app)) {
-            Settings.Global.putInt(app.getContentResolver(), WIFI, 1);
-            prefs(app).edit().putBoolean("ours", true).apply();
-        }
+        turnOnDebugging(app);
         long end = System.currentTimeMillis() + millis;
         while (System.currentTimeMillis() < end) {
             // Android can announce an old port for a moment, and only says so once, so look again after each failure

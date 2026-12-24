@@ -19,6 +19,7 @@ import io.github.muntashirakon.adb.android.AdbMdns;
 /** Takes the pairing code in a notification, because Android cancels the code when you leave its screen. */
 public class PairService extends Service {
     private static final String CODE = "code";
+    private static final String CODE_SHOWN = "Type the 6-digit code";
     private static final int ID = 1;
 
     private AdbMdns find;
@@ -28,9 +29,9 @@ public class PairService extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         Bundle typed = i == null ? null : RemoteInput.getResultsFromIntent(i);
         String code = typed == null ? "" : String.valueOf(typed.getCharSequence(CODE)).replaceAll("\\D", "");
-        startForeground(ID, typed == null ? ask("Type the pairing code here") : note("Pairing…", null).build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+        startForeground(ID, typed == null ? ask(port > 0 ? CODE_SHOWN : "Tap Pair device with pairing code") : note("Pairing…", null).build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
         if (find == null) {
-            find = new AdbMdns(this, AdbMdns.SERVICE_TYPE_TLS_PAIRING, (host, p) -> port = p);
+            find = new AdbMdns(this, AdbMdns.SERVICE_TYPE_TLS_PAIRING, (host, p) -> found(p));
             find.start();
         }
         if (typed != null && !busy) {
@@ -38,6 +39,13 @@ public class PairService extends Service {
             new Thread(() -> pair(code)).start();
         }
         return START_NOT_STICKY;
+    }
+
+    /** A code is on screen, so pop up the box for it. */
+    private void found(int p) {
+        boolean shown = port <= 0 && p > 0;
+        port = p;
+        if (shown && !busy) getSystemService(NotificationManager.class).notify(ID, Notification.Builder.recoverBuilder(this, ask(CODE_SHOWN)).setOnlyAlertOnce(false).build());
     }
 
     private void pair(String code) {
@@ -69,7 +77,7 @@ public class PairService extends Service {
 
     private Notification ask(String text) {
         PendingIntent reply = PendingIntent.getForegroundService(this, 1, new Intent(this, PairService.class), PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return note("Pair Background Control", text).addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), "Enter code", reply)
+        return note("Pair with Stop Background Apps", text).addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), "Enter code", reply)
                 .addRemoteInput(new RemoteInput.Builder(CODE).setLabel("6-digit code").build()).build()).build();
     }
 
