@@ -12,7 +12,9 @@ Made for Android 17, over Wi-Fi. It also installs on Android 16.
 2. Tap **Pair**, open **Wireless debugging**, turn it on and tick **Always allow on this network**, or Android asks every time.
 3. Tap **Pair device with pairing code** and type the code in the notification that pops up.
 
-If Developer options are off, the app takes you to **Build number** first. Tap it 7 times.
+If Developer options are off, the app takes you to **Build number**. Tap it 7 times, then tap **Pair** again.
+
+Before pairing, Android only lets the app see background usage. Background data shows a dash.
 
 ## Use
 

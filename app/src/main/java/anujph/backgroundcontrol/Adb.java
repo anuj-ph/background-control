@@ -79,14 +79,13 @@ final class Adb extends AbsAdbConnectionManager {
     @Override protected Certificate getCertificate() { return cert; }
     @Override protected String getDeviceName() { return "Stop Background Apps"; }
 
-    static boolean debuggingOn(Context c) { return Settings.Global.getInt(c.getContentResolver(), WIFI, 0) == 1; }
-
     static boolean canSwitchDebugging(Context c) {
         return c.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** Apps can't ask whether it is on: Android 17 always tells them it is off. So just turn it on. */
     static void turnOnDebugging(Context c) {
-        if (debuggingOn(c) || !canSwitchDebugging(c)) return;
+        if (!canSwitchDebugging(c)) return;
         Settings.Global.putInt(c.getContentResolver(), WIFI, 1);
         prefs(c).edit().putBoolean("ours", true).apply();
     }
