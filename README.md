@@ -1,0 +1,34 @@
+<p align="center"><img src="icon.png" width="112" alt="Background Control icon"></p>
+
+# Background Control
+
+An Android app that lists your apps with two switches each: **Background data** and **Background usage**. They are the same settings as in Android's App info, without opening each app's page.
+
+## Set up, once
+
+Needs Android 11 or later, and Wi-Fi.
+
+1. Install `background-control.apk` from [Releases](../../releases).
+2. Turn on Developer options: in **About phone**, tap **Build number** 7 times.
+3. In the app, tap **Pair**. Open **Wireless debugging** and turn it on.
+4. Tap **Pair device with pairing code**, pull down the notifications and type the code there.
+
+## Use
+
+- Flip a switch. Android keeps the setting after a restart, and if you uninstall this app.
+- Tap an app to open its App info page.
+- **Background data** off stops mobile data and other metered networks in the background. Android still allows Wi-Fi.
+- **Background usage** off can delay notifications and stop alarms, music or syncing in that app.
+- A greyed-out switch is one Android won't let change.
+
+## Why it needs Wireless debugging
+
+Android doesn't let one app change these settings for another. Wireless debugging lets this app ask as you. The app turns it on when you open the app and off when you leave.
+
+Android forgets a pairing that isn't used for 7 days. To keep it, turn on **Disable adb authorisation timeout** in Developer options.
+
+## Development
+
+- [SETUP.md](SETUP.md): build, test and release
+- [CHANGELOG.md](CHANGELOG.md): releases
+- [PRIVACY.md](PRIVACY.md): privacy
