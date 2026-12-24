@@ -29,7 +29,7 @@ public class PairService extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         Bundle typed = i == null ? null : RemoteInput.getResultsFromIntent(i);
         String code = typed == null ? "" : String.valueOf(typed.getCharSequence(CODE)).replaceAll("\\D", "");
-        startForeground(ID, typed == null ? ask(port > 0 ? CODE_SHOWN : "Open Wireless debugging and tap Pair device with pairing code") : note("Pairing…", null).build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+        startForeground(ID, typed == null ? ask(port > 0 ? CODE_SHOWN : "Tap Pair device with pairing code") : note("Pairing…", null).build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
         if (find == null) {
             find = new AdbMdns(this, AdbMdns.SERVICE_TYPE_TLS_PAIRING, (host, p) -> found(p));
             find.start();

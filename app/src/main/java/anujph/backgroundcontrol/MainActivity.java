@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     private Limits limits;
     private boolean started;
     private TextView message;
-    private Button action, more;
+    private Button action;
     private EditText search;
     private CheckBox system;
 
@@ -66,8 +66,6 @@ public class MainActivity extends Activity {
         getWindow().getInsetsController().setSystemBarsAppearance(getResources().getConfiguration().isNightModeActive() ? 0 : dark, dark);
         message = findViewById(R.id.message);
         action = findViewById(R.id.action);
-        more = findViewById(R.id.more);
-        more.setOnClickListener(v -> open(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)));
         search = findViewById(R.id.search);
         system = findViewById(R.id.system);
         ListView list = findViewById(R.id.list);
@@ -185,14 +183,15 @@ public class MainActivity extends Activity {
     /** Asks only for what is still missing. */
     private void setUp() {
         if (!Adb.onWifi(this)) { say("Connect to Wi-Fi to set up. Android only allows this over Wi-Fi.", "Try again", this::connect); return; }
+        if (Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 0) {
+            say("Developer options are switched off on this phone, and pairing needs them.\n\nTap Build number 7 times, then come back here.", "Go to Build number",
+                    () -> open(at(Settings.ACTION_DEVICE_INFO_SETTINGS, "build_number")));
+            return;
+        }
         boolean canTurnOn = Adb.debuggingOn(this) || Adb.canSwitchDebugging(this);
         String steps = "1. Open Wireless debugging" + (canTurnOn ? ".\n" : ", turn it on and tick Always allow on this network.\n")
                 + "2. Tap Pair device with pairing code.\n3. Type the code in the notification that pops up.";
         say("Pair once to use the switches. Tap Pair, then:\n\n" + steps, "Pair", this::pair);
-        if (Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 0) {
-            message.append("\n\nAndroid says Developer options are off. If Pair doesn't open them, tap Build number 7 times in About phone.");
-            more.setVisibility(View.VISIBLE);
-        }
     }
 
     private void pair() {
@@ -211,11 +210,13 @@ public class MainActivity extends Activity {
                 () -> open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
     }
 
-    /** Opens Developer options, scrolled to the Wireless debugging row. */
-    private void wirelessDebugging() {
-        Bundle row = new Bundle();
-        row.putString(":settings:fragment_args_key", "toggle_adb_wireless");
-        open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key", "toggle_adb_wireless").putExtra(":settings:show_fragment_args", row));
+    private void wirelessDebugging() { open(at(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, "toggle_adb_wireless")); }
+
+    /** A settings page, scrolled to one row. */
+    private static Intent at(String page, String row) {
+        Bundle args = new Bundle();
+        args.putString(":settings:fragment_args_key", row);
+        return new Intent(page).putExtra(":settings:fragment_args_key", row).putExtra(":settings:show_fragment_args", args);
     }
 
     private void open(Intent i) {
@@ -227,7 +228,6 @@ public class MainActivity extends Activity {
         message.setText(text);
         action.setVisibility(button == null ? View.GONE : View.VISIBLE);
         action.setText(button);
-        more.setVisibility(View.GONE);
         action.setOnClickListener(v -> tap.run());
     }
 

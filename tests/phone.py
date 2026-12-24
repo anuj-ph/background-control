@@ -16,7 +16,7 @@ def shot(name):
     shots += 1
     with open(f'phone/{shots:02}-{name}.png', 'wb') as f:
         f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
-    if name in ('setup', 'list', 'off', 'dark', 'off-setup', 'off-pair', 'code', 'failed'):  # small copy in the log
+    if name in ('setup', 'list', 'off', 'dark', 'off-setup', 'off-pair', 'build-number', 'code', 'failed'):  # small copy in the log
         from PIL import Image
         small = io.BytesIO()
         Image.open(f.name).convert('RGB').resize((400, 889)).save(small, 'JPEG', quality=55)
@@ -92,18 +92,13 @@ sh('logcat -G 16M')
 sh(f'am start -W -n {APP}/.MainActivity')
 time.sleep(10); shot('setup')
 # With Developer options off. The real switch would also cut adb
-sh(f'pm grant {APP} android.permission.POST_NOTIFICATIONS')
 sh('settings put global development_settings_enabled 0')
 sh('input keyevent HOME'); time.sleep(5); sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3); shot('off-setup')
-tap('Pair'); time.sleep(4); shot('off-pair')
-print('Pair with them off opens:', [n.get('text') for n in screen() if n.get('text')][:10])
-sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3)
-tap('About phone'); time.sleep(3)
-for _ in range(8):
-    if find('Build number', tries=1, need=False) is not None: break
-    sh('input swipe 500 1700 500 900 800')
-n = find('Build number', tries=3)
-for _ in range(7): press(n)
+tap('Go to Build number'); time.sleep(6); shot('off-pair')
+# The uptime on this page keeps changing, so its text can't be read
+for _ in range(4): sh('input swipe 500 1900 500 500 300')
+time.sleep(3); shot('build-number')
+for _ in range(7): sh('input tap 400 2190')
 until('Build number turns Developer options on', lambda: sh('settings get global development_settings_enabled').strip() == '1', 10)
 sh('input keyevent HOME'); time.sleep(5); sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3)
 tap('Pair')
