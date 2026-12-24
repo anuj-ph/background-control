@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 33, target: google_apis }
-          - { api: 36, target: google_apis }
+          - { api: 35, target: default }
+          - { api: 36, target: default }
           - { api: '37.0', target: google_apis_ps16k }
     name: phone (Android API ${{ matrix.api }})
     steps:

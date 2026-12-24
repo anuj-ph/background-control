@@ -24,14 +24,19 @@ def fail(why):
     open('phone/logcat.txt', 'w').write(subprocess.run(['adb', 'logcat', '-d'], capture_output=True, text=True, errors='replace').stdout)
     print('On screen:', [t for n in screen() for t in (n.get('text'), n.get('content-desc')) if t])
     log = open('phone/logcat.txt').read().splitlines()
-    print(*[l for l in log if re.search(r' E AndroidRuntime| [WE] (PairService|Adb|Main|System.err) *:|AdbDebuggingManager.*(air|key)|ForegroundService.*backgroundcontrol|START u0.*(backgroundcontrol|settings)|adbd *:.*(pair|tls|TLS|auth)', l)][-70:], sep='\n')
+    print(*[l for l in log if re.search(r' E AndroidRuntime| [WE] (PairService|Adb|Main) *:|AdbDebuggingManager.*(air|key)|ForegroundService.*backgroundcontrol|START u0.*(backgroundcontrol|settings)|adbd *:.*(pair|tls|TLS|auth)', l)][-70:], sep='\n')
     sys.exit('FAILED: ' + why)
 
 
 def screen():
     sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml')
     try:
-        return list(ET.fromstring(sh('cat /sdcard/ui.xml')).iter('node'))
+        nodes = list(ET.fromstring(sh('cat /sdcard/ui.xml')).iter('node'))
+        if any('responding' in (n.get('text') or '') for n in nodes):
+            for n in nodes:
+                if n.get('text') == 'Wait': press(n)
+            return []
+        return nodes
     except ET.ParseError:
         return []
 
@@ -68,7 +73,12 @@ def until(what, check, secs=30):
     fail(what)
 
 
-sh('settings put global development_settings_enabled 1')
+sh('settings put global development_settings_enabled 1; settings put global hide_error_dialogs 1')
+for _ in range(20):  # let the first start finish
+    load = float(sh('cat /proc/loadavg').split()[0])
+    if load < 4: break
+    time.sleep(10)
+print('Load', load)
 sh('input keyevent 82')
 r = subprocess.run(['adb', 'install', 'app/build/outputs/apk/release/app-release.apk'], capture_output=True, text=True)
 print(r.stdout, r.stderr)
@@ -76,11 +86,10 @@ sh('logcat -G 16M')
 sh(f'am start -W -n {APP}/.MainActivity')
 time.sleep(3); shot('setup')
 tap('Pair')
-tap('Allow', tries=4, need=False)
+for _ in range(4):
+    if tap('Allow', tries=3, need=False) is None: break
 time.sleep(4); shot('developer-options')
 print('After Pair:', [n.get('text') for n in screen() if n.get('text')][:12])
-if any(n.get('package') == APP for n in screen()):  # set by a setting, not by tapping Build number
-    sh("am start -n 'com.android.settings/.Settings$DevelopmentSettingsDashboardActivity'"); time.sleep(4)
 for _ in range(25):
     n = find('Wireless debugging', tries=2, need=False)
     if n is not None: break
@@ -112,7 +121,7 @@ shot('paired')
 tap('Paired')
 
 have = sh('pm list packages')
-pkg, name = next((p, n) for p, n in [('com.google.android.youtube', 'YouTube'), ('com.google.android.apps.maps', 'Maps'), ('com.android.chrome', 'Chrome'), ('com.google.android.apps.photos', 'Photos'),
+pkg, name = next((p, n) for p, n in [('com.android.deskclock', 'Clock'), ('com.google.android.youtube', 'YouTube'), ('com.google.android.apps.maps', 'Maps'), ('com.android.chrome', 'Chrome'), ('com.google.android.apps.photos', 'Photos'),
     ('com.google.android.apps.messaging', 'Messages'), ('com.google.android.contacts', 'Contacts'), ('com.google.android.deskclock', 'Clock')] if f'package:{p}\n' in have)
 uid = re.search(r'uid:(\d+)', sh(f'pm list packages -U {pkg}')).group(1)
 print('Trying', pkg, uid)
