@@ -100,7 +100,7 @@ for _ in range(4): sh('input swipe 500 1900 500 500 300')
 time.sleep(3); shot('build-number')
 for _ in range(7): sh('input tap 400 2190')
 until('Build number turns Developer options on', lambda: sh('settings get global development_settings_enabled').strip() == '1', 10)
-sh('input keyevent HOME'); time.sleep(5); sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3)
+sh('input keyevent BACK'); time.sleep(4)
 tap('Pair')
 for _ in range(4):
     if tap('Allow', tries=3, need=False) is None: break
