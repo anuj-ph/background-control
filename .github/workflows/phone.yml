@@ -9,12 +9,13 @@ permissions:
 jobs:
   phone:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { api: '37.0', target: google_apis_ps16k }
+          - { api: '37.1', target: google_apis_ps16k }
+          - { api: '37.2', target: google_apis_ps16k }
     name: phone (Android API ${{ matrix.api }})
     steps:
       - uses: actions/checkout@v6
@@ -23,7 +24,10 @@ jobs:
       - name: Build
         run: |
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
-          bash ./gradlew --no-daemon assembleRelease
+          GITHUB_RUN_NUMBER=99999 bash ./gradlew --no-daemon assembleRelease
+      - name: Get the version people update from
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release download v1.1 -p '*.apk' -O old.apk
       - name: Make room for the emulator
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
       - name: Let the emulator use hardware speed

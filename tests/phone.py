@@ -1,4 +1,4 @@
-"""Pairs the app on an emulator the way a person would, flips both switches and asks Android what changed."""
+"""Updates and pairs the app the way a person would, then checks its switches against Android's own pages."""
 import base64, io, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
@@ -16,7 +16,7 @@ def shot(name):
     shots += 1
     with open(f'phone/{shots:02}-{name}.png', 'wb') as f:
         f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
-    if name in ('setup', 'list', 'off', 'dark', 'off-setup', 'off-pair', 'build-number', 'code', 'failed'):  # small copy in the log
+    if name in ('setup', 'list', 'off', 'dark', 'old', 'before', 'bounced', 'build-number', 'after-pair', 'settings-usage', 'settings-data', 'code', 'failed'):  # small copy in the log
         from PIL import Image
         small = io.BytesIO()
         Image.open(f.name).convert('RGB').resize((400, 889)).save(small, 'JPEG', quality=55)
@@ -86,28 +86,95 @@ for _ in range(20):  # let the first start finish
     time.sleep(10)
 print('Load', load)
 sh('input keyevent 82')
-r = subprocess.run(['adb', 'install', 'app/build/outputs/apk/release/app-release.apk'], capture_output=True, text=True)
-print(r.stdout, r.stderr)
+have = sh('pm list packages')
+pkg, name = next((p, n) for p, n in [('com.android.deskclock', 'Clock'), ('com.google.android.youtube', 'YouTube'), ('com.google.android.apps.maps', 'Maps'), ('com.android.chrome', 'Chrome'), ('com.google.android.apps.photos', 'Photos'),
+    ('com.google.android.apps.messaging', 'Messages'), ('com.google.android.contacts', 'Contacts'), ('com.google.android.deskclock', 'Clock')] if f'package:{p}\n' in have)
+uid = re.search(r'uid:(\d+)', sh(f'pm list packages -U {pkg}')).group(1)
+print('Trying', pkg, uid)
+data_off = lambda: uid in re.findall(r'\d+', sh('cmd netpolicy list restrict-background-blacklist'))
+usage_off = lambda: pkg in sh('cmd appops query-op RUN_ANY_IN_BACKGROUND ignore').split()
+
+
+def switch(which):
+    n = find(re.escape(name) + ', background ' + which)
+    return n
+
+PAGES = {'data': ('IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS', 'Background data'), 'usage': ('VIEW_ADVANCED_POWER_USAGE_DETAIL', 'Allow background usage')}
+
+
+def android(which):
+    """The switch on Android's own page for the app."""
+    page, label = PAGES[which]
+    sh(f'am start -W -f 0x10008000 -a android.settings.{page} -d package:{pkg}'); time.sleep(4)
+    find(label)
+    nodes = screen()
+    box = lambda n: list(map(int, re.findall(r'\d+', n.get('bounds'))))
+    row = next(box(n) for n in nodes if (n.get('text') or '').lower() == label.lower())
+    y = (row[1] + row[3]) // 2
+    hit = [n for n in nodes if n.get('checkable') == 'true' and box(n)[1] <= y + 60 and box(n)[3] >= y - 60]
+    if not hit: fail(f'no switch beside {label}')
+    return hit[-1]
+
+
+def agree(which, on):
+    want = 'true' if on else 'false'
+    got = android(which).get('checked')
+    shot('settings-' + which)
+    if got != want: fail(f"Android's page has {which} checked={got}, expected {want}")
+    print('OK:', f"Android's page agrees: {which} {'on' if on else 'off'}", flush=True)
+
+
+def app():
+    sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3)
+
+
+def search():
+    press(find('Search apps|' + re.escape(name)))
+    if find('Search apps', tries=1, need=False) is not None: sh(f'input text {name}')
+    time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
+
+
 sh('logcat -G 16M')
-sh(f'am start -W -n {APP}/.MainActivity')
-time.sleep(10); shot('setup')
+print(subprocess.run(['adb', 'install', 'old.apk'], capture_output=True, text=True).stdout)
+app(); time.sleep(8); shot('old')
+print('v1.1 says:', [n.get('text') for n in screen() if n.get('text')][1:3])
+r = subprocess.run(['adb', 'install', '-r', 'app/build/outputs/apk/release/app-release.apk'], capture_output=True, text=True)
+print(r.stdout, r.stderr)
+
+# Before pairing: the real background usage, and no guess about data
+sh(f'cmd appops set {pkg} RUN_ANY_IN_BACKGROUND ignore')
+app(); time.sleep(8); shot('setup'); search(); shot('before')
+print('Before pairing:', [(n.get('text') or n.get('content-desc'), n.get('checked')) for n in screen() if 'ackground' in (n.get('content-desc') or '') or 'paired' in (n.get('content-desc') or '')])
+if switch('usage').get('checked') != 'false': fail('usage should show off')
+if find(re.escape(name) + ', background data', tries=1, need=False) is not None: fail('data should be a dash')
+agree('usage', False)
+sh(f'cmd appops set {pkg} RUN_ANY_IN_BACKGROUND allow'); app()
+if switch('usage').get('checked') != 'true': fail('usage should show on')
+agree('usage', True)
+sh(f'cmd deviceidle whitelist +{pkg}')
+
 # With Developer options off. The real switch would also cut adb
-sh('settings put global development_settings_enabled 0')
-sh('input keyevent HOME'); time.sleep(5); sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3); shot('off-setup')
-tap('Go to Build number'); time.sleep(6); shot('off-pair')
+sh('settings put global development_settings_enabled 0'); app()
+for _ in range(4):
+    tap('Pair', tries=3, need=False)
+    tap('Allow', tries=3, need=False)
+    if find('Go to Build number', tries=4, need=False) is not None: break
+shot('bounced')
+tap('Go to Build number'); time.sleep(6)
 # The uptime on this page keeps changing, so its text can't be read
 for _ in range(4): sh('input swipe 500 1900 500 500 300')
 time.sleep(3); shot('build-number')
-for _ in range(7): sh('input tap 400 2190')
+for _ in range(7): sh('input tap 400 740')
 until('Build number turns Developer options on', lambda: sh('settings get global development_settings_enabled').strip() == '1', 10)
 sh('input keyevent BACK'); time.sleep(4)
 tap('Pair')
 for _ in range(4):
     if tap('Allow', tries=3, need=False) is None: break
-time.sleep(4); shot('developer-options')
+time.sleep(4); shot('after-pair')
 print('After Pair:', [n.get('text') for n in screen() if n.get('text')][:12])
 tap('Wireless debugging')
 tap('Use wireless debugging')
+tap('OK', tries=4, need=False)  # newer Android 17 asks this first
 tap('Always allow on this network', tries=8, need=False)
 tap('Allow', tries=4, need=False)
 until('Wireless debugging is on', lambda: sh('settings get global adb_wifi_enabled').strip() == '1', 15)
@@ -132,38 +199,50 @@ until('Paired', lambda: any((n.get('text') or '') == 'Paired' for n in screen())
 shot('paired')
 tap('Paired')
 
-have = sh('pm list packages')
-pkg, name = next((p, n) for p, n in [('com.android.deskclock', 'Clock'), ('com.google.android.youtube', 'YouTube'), ('com.google.android.apps.maps', 'Maps'), ('com.android.chrome', 'Chrome'), ('com.google.android.apps.photos', 'Photos'),
-    ('com.google.android.apps.messaging', 'Messages'), ('com.google.android.contacts', 'Contacts'), ('com.google.android.deskclock', 'Clock')] if f'package:{p}\n' in have)
-uid = re.search(r'uid:(\d+)', sh(f'pm list packages -U {pkg}')).group(1)
-print('Trying', pkg, uid)
-sh(f'cmd deviceidle whitelist +{pkg}')
-data_off = lambda: uid in re.findall(r'\d+', sh('cmd netpolicy list restrict-background-blacklist'))
-usage_off = lambda: pkg in sh('cmd appops query-op RUN_ANY_IN_BACKGROUND ignore').split()
-
-
-def switch(which):
-    n = find(re.escape(name) + ', background ' + which)
-    return n
-
-
 until('Connected', lambda: any('background data' in (n.get('content-desc') or '') and n.get('enabled') == 'true' for n in screen()), 40)
 time.sleep(10); shot('list')  # Android's own notification covers the top for a moment
-press(find('Search apps')); sh(f'input text {name}'); time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
-for which, off in ('data', data_off), ('usage', usage_off):
-    if off(): fail(f'{which} already off')
-    press(switch(which)); until(f'{which} turned off', off, 15)
-    until(f'{which} switch shows off', lambda: switch(which).get('checked') == 'false', 10)
+search()
+
+
+def flip(which, on):
+    off = {'data': data_off, 'usage': usage_off}[which]
+    press(switch(which))
+    # No screen reads here: the app is reading Android's page itself
+    until(f"{which} turned {'on' if on else 'off'}", lambda: off() != on, 40)
+    until('back in the app', lambda: APP in sh('dumpsys activity activities | grep -m1 ResumedActivity'), 20)
+    time.sleep(3)
+    until(f'{which} switch follows', lambda: switch(which).get('checked') == ('true' if on else 'false'), 15)
+
+
+for which in 'data', 'usage':
+    if switch(which).get('checked') != 'true': fail(f'{which} should start on')
+    flip(which, False)
 if f'user,{pkg},' in sh('cmd deviceidle whitelist'): fail('still on the unrestricted list')
 shot('off')
 
 sh('input keyevent HOME')
 until('Wireless debugging off after leaving', lambda: sh('settings get global adb_wifi_enabled').strip() == '0', 20)
-if not (data_off() and usage_off()): fail('limits lost')
-sh(f'am start -W -n {APP}/.MainActivity')
-until('Reconnected by itself, switches still off', lambda: (lambda n: n is not None and n.get('checked') == 'false')(find(re.escape(name) + ', background data', tries=1, need=False)), 40)
-for which, off in ('data', data_off), ('usage', usage_off):
-    press(switch(which)); until(f'{which} turned back on', lambda: not off(), 15)
-shot('on')
+agree('data', False); agree('usage', False)
+
+# Change them on Android's pages, and the app should follow
+for which in 'data', 'usage': press(android(which)); time.sleep(2)
+if data_off() or usage_off(): fail("Android's switches did not turn on")
+app()
+until('Reconnected by itself, both show on', lambda: all((lambda n: n is not None and n.get('checked') == 'true' and n.get('enabled') == 'true')(find(re.escape(name) + ', background ' + w, tries=1, need=False)) for w in ('data', 'usage')), 40)
+for which in 'data', 'usage': flip(which, False); flip(which, True)
+agree('data', True); agree('usage', True)
+
+# And they survive a restart
+app()
+until('Reconnected', lambda: switch('data').get('enabled') == 'true', 40)
+for which in 'data', 'usage': flip(which, False)
+sh('input keyevent HOME'); time.sleep(5)
+subprocess.run(['adb', 'reboot']); time.sleep(20); subprocess.run(['adb', 'wait-for-device'])
+until('Restarted', lambda: sh('getprop sys.boot_completed').strip() == '1', 240)
+time.sleep(60); sh('input keyevent 82')
+if not (data_off() and usage_off()): fail(f'lost in the restart: data off {data_off()}, usage off {usage_off()}')
+agree('data', False); agree('usage', False)
+app(); time.sleep(8); search()
+until('Reconnected after the restart, both still off', lambda: all(switch(w).get('checked') == 'false' and switch(w).get('enabled') == 'true' for w in ('data', 'usage')), 40)
 sh('settings put secure ui_night_mode 2; cmd uimode night yes'); time.sleep(3); shot('dark')
 print('All good')

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2
+
+- Fixes setup saying Developer options are off when they are on. Android 17 hides this from apps
+- Before pairing, shows the real background usage, and a dash for background data instead of off
+- Changes background data on Android's own page, so both always match and the setting survives a restart
+- Remembers the last settings while it reconnects
+
 ## 1.1
 
 - New name: Stop Background Apps (was Background Control)

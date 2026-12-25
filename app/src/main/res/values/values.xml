@@ -5,6 +5,8 @@
     <string name="system">System apps</string>
     <string name="data">Background\ndata</string>
     <string name="usage">Background\nusage</string>
+    <string name="dash">–</string>
+    <string name="unknown">Not known until paired</string>
     <string name="none">No apps found</string>
     <color name="icon_bg">#1d3557</color>
     <style name="App" parent="android:Theme.DeviceDefault.DayNight">
