@@ -23,15 +23,17 @@ final class DataPage {
         this.y = y;
     }
 
-    /** The page has two switches, Background data and then Unrestricted. Null on any other screen. */
+    /** Background data is the page's first switch. The second, Unrestricted, is there only while the first is on. Null on any other screen. */
     static DataPage read(String xml) {
         List<String> switches = new ArrayList<>();
         for (Matcher m = NODE.matcher(xml); m.find(); )
             if (m.group().contains("package=\"com.android.settings\"") && m.group().contains("checkable=\"true\"")) switches.add(m.group());
-        if (switches.size() != 2 || !switches.get(0).contains("enabled=\"true\"")) return null;
+        if (switches.isEmpty() || !switches.get(0).contains("enabled=\"true\"")) return null;
+        boolean checked = switches.get(0).contains("checked=\"true\"");
+        if (switches.size() != (checked ? 2 : 1)) return null;
         Matcher b = BOUNDS.matcher(switches.get(0));
         if (!b.find()) return null;
-        return new DataPage(switches.get(0).contains("checked=\"true\""), (Integer.parseInt(b.group(1)) + Integer.parseInt(b.group(3))) / 2,
+        return new DataPage(checked, (Integer.parseInt(b.group(1)) + Integer.parseInt(b.group(3))) / 2,
                 (Integer.parseInt(b.group(2)) + Integer.parseInt(b.group(4))) / 2);
     }
 
