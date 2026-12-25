@@ -30,6 +30,7 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.IOException;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -55,10 +56,15 @@ public class MainActivity extends Activity {
     private final Rows rows = new Rows();
     private List<App> all = new ArrayList<>(), shown = new ArrayList<>();
     private Limits limits;
-    private boolean started, connected, left, flipping;
+    private boolean started, connected, left, flipping, away;
+    /** Set when you come back during a flip, so it stops. Not when the flip itself goes back. */
+    private volatile boolean cameBack, leaving;
+    /** A switch tapped before the last one finished. */
+    private Runnable next;
     private long opened;
     private TextView message;
     private Button action;
+    private ListView list;
     private EditText search;
     private CheckBox system;
 
@@ -71,9 +77,9 @@ public class MainActivity extends Activity {
         action = findViewById(R.id.action);
         search = findViewById(R.id.search);
         system = findViewById(R.id.system);
-        ListView list = findViewById(R.id.list);
+        list = findViewById(R.id.list);
         list.setAdapter(rows);
-        list.setOnItemClickListener((p, v, at, id) -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", shown.get(at).pkg, null))));
+        list.setOnItemClickListener((p, v, at, id) -> visit(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", shown.get(at).pkg, null))));
         system.setOnCheckedChangeListener((v, on) -> filter());
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
@@ -90,20 +96,28 @@ public class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         started = true;
-        icons.execute(this::loadApps);
-        if (!flipping) connect();
+        if (!flipping) icons.execute(this::loadApps);
+        CloseReceiver.cancel(this);
+        away = false;
+        if (flipping) {
+            if (!leaving) cameBack = true;
+            return;
+        }
+        connect();
+        runNext();
     }
 
     @Override protected void onStop() {
         super.onStop();
         started = false;
-        // Keep the connection while Android's page is in front
-        if (!flipping) shut();
+        // Keep the connection while on an Android page opened from here
+        if (flipping || away) CloseReceiver.later(this);
+        else shut();
     }
 
     private void shut() {
         connected = false;
-        rows.notifyDataSetChanged();
+        refresh();
         if (!isChangingConfigurations()) shell.execute(() -> {
             try { Adb.get(this).shut(); } catch (Exception e) { Log.w("Main", e); }
         });
@@ -126,7 +140,11 @@ public class MainActivity extends Activity {
         }
         Collator order = Collator.getInstance();
         found.sort((x, y) -> order.compare(x.name, y.name));
-        runOnUiThread(() -> { all = found; filter(); });
+        runOnUiThread(() -> {
+            if (found.equals(all)) return;
+            all = found;
+            filter();
+        });
     }
 
     private void filter() {
@@ -138,10 +156,18 @@ public class MainActivity extends Activity {
         rows.notifyDataSetChanged();
     }
 
+    /** Updates the rows on screen where they are. Redrawing the list would drop a tap that is under way. */
+    private void refresh() {
+        for (int i = 0; i < list.getChildCount(); i++) {
+            int at = list.getFirstVisiblePosition() + i;
+            if (at < shown.size()) rows.getView(at, list.getChildAt(i), list);
+        }
+    }
+
     private void connect() {
         if (!Adb.prefs(this).getBoolean("paired", false)) { setUp(); return; }
         if (!Adb.onWifi(this)) { say("Connect to Wi-Fi to change settings. Android only allows this over Wi-Fi.", "Try again", this::connect); return; }
-        say("Connecting…", null, null);
+        if (!connected) say("Connecting…", null, null);
         shell.execute(() -> {
             try {
                 Adb adb = Adb.get(this);
@@ -153,9 +179,11 @@ public class MainActivity extends Activity {
                     });
                     return;
                 }
-                adb.takeOver();
-                Limits now = Limits.parse(adb.run(Limits.read(USER)));
-                ui(() -> { limits = now; connected = true; say(null, null, null); rows.notifyDataSetChanged(); });
+                Limits now = withRetry(a -> {
+                    a.takeOver();
+                    return Limits.parse(a.run(Limits.read(USER)));
+                });
+                ui(() -> { limits = now; connected = true; say(null, null, null); refresh(); });
             } catch (AdbPairingRequiredException e) {
                 Adb.prefs(this).edit().putBoolean("paired", false).apply();
                 ui(this::setUp);
@@ -165,15 +193,31 @@ public class MainActivity extends Activity {
         });
     }
 
+    private interface Task<T> { T run(Adb adb) throws Exception; }
+
+    /** Android can drop the connection, such as when the network changes, so connect again and retry once. */
+    private <T> T withRetry(Task<T> task) throws Exception {
+        Adb adb = Adb.get(this);
+        try {
+            return task.run(adb);
+        } catch (IOException e) {
+            Log.w("Main", "Trying again", e);
+            try { adb.disconnect(); } catch (IOException ignored) { }
+            if (!adb.open(15_000)) throw e;
+            return task.run(adb);
+        }
+    }
+
     private void change(String command) {
         shell.execute(() -> {
             try {
-                Adb adb = Adb.get(this);
-                String said = adb.run(command).trim();
-                Limits now = Limits.parse(adb.run(Limits.read(USER)));
-                if (!said.isEmpty()) Log.i("Main", said);
+                Limits now = withRetry(adb -> {
+                    String said = adb.run(command).trim();
+                    if (!said.isEmpty()) Log.i("Main", said);
+                    return Limits.parse(adb.run(Limits.read(USER)));
+                });
                 // Show what Android now has, not what was tapped
-                ui(() -> { limits = now; rows.notifyDataSetChanged(); });
+                ui(() -> { limits = now; refresh(); });
             } catch (Exception e) {
                 failed(e);
             }
@@ -182,23 +226,33 @@ public class MainActivity extends Activity {
 
     /** Opens Android's page for the app, flips the switch there and comes back. */
     private void changeData(App a, boolean on) {
-        if (flipping) { rows.notifyDataSetChanged(); return; }
-        try {
-            startActivity(new Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, Uri.fromParts("package", a.pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION));
-        } catch (RuntimeException e) {
-            rows.notifyDataSetChanged();
-            Toast.makeText(this, "Android has no background data page for this app", Toast.LENGTH_LONG).show();
+        Log.i("Main", (flipping ? "Next: " : "Now: ") + a.pkg + " data " + on);
+        if (flipping) { next = () -> changeData(a, on); return; }
+        cameBack = leaving = false;
+        flipping = true;
+        if (!open(new Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, Uri.fromParts("package", a.pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))) {
+            flipping = false;
+            refresh();
             return;
         }
-        flipping = true;
+        // In split screen the page isn't where the tap would land
+        boolean manual = isInMultiWindowMode();
         shell.execute(() -> {
             boolean done = false;
             Limits now = null;
             try {
-                Adb adb = Adb.get(this);
-                done = DataPage.flip(adb, a.uid, on);
-                if (done) adb.run("input keyevent BACK");
-                now = Limits.parse(adb.run(Limits.read(USER)));
+                done = !manual && withRetry(adb -> DataPage.flip(adb, a.uid, on, () -> cameBack));
+                // Show it before coming back, so the next tap starts from the new setting
+                if (done) runOnUiThread(() -> {
+                    if (on) limits.dataOff.remove(a.uid);
+                    else limits.dataOff.add(a.uid);
+                    refresh();
+                });
+                if (done && !cameBack) {
+                    leaving = true;
+                    withRetry(adb -> { DataPage.leave(adb); return null; });
+                }
+                now = withRetry(adb -> Limits.parse(adb.run(Limits.read(USER))));
             } catch (Exception e) {
                 Log.w("Main", e);
             }
@@ -207,13 +261,25 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 flipping = false;
                 if (read != null) limits = read;
-                rows.notifyDataSetChanged();
-                if (!flipped) Toast.makeText(this, "Change Background data here, then go back", Toast.LENGTH_LONG).show();
-                // Coming back reconnects, so only close if still on Android's page
-                if (started) { if (read == null) connect(); return; }
-                action.postDelayed(() -> { if (!started && !flipping) shut(); }, 1500);
+                refresh();
+                if (started) {
+                    if (read == null) { connected = false; connect(); }
+                    runNext();
+                    return;
+                }
+                // Still on Android's page, or not quite back yet. Coming back reads the setting again
+                away = true;
+                if (flipped) return;
+                next = null;
+                Toast.makeText(this, "Change Background data here, then go back", Toast.LENGTH_LONG).show();
             });
         });
+    }
+
+    private void runNext() {
+        Runnable r = next;
+        next = null;
+        if (r != null) r.run();
     }
 
     private void failed(Exception e) {
@@ -221,7 +287,7 @@ public class MainActivity extends Activity {
         try { Adb.get(this).disconnect(); } catch (Exception ignored) { }
         ui(() -> {
             connected = false;
-            rows.notifyDataSetChanged();
+            refresh();
             say("Lost the connection to Android.", "Reconnect", this::connect);
         });
     }
@@ -283,9 +349,18 @@ public class MainActivity extends Activity {
         return new Intent(page).putExtra(":settings:fragment_args_key", row).putExtra(":settings:show_fragment_args", args);
     }
 
-    private void open(Intent i) {
-        try { startActivity(i); } catch (RuntimeException e) { Toast.makeText(this, "Couldn't open that screen", Toast.LENGTH_LONG).show(); }
+    private boolean open(Intent i) {
+        try {
+            startActivity(i);
+            return true;
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Couldn't open that screen", Toast.LENGTH_LONG).show();
+            return false;
+        }
     }
+
+    /** Opens an Android page and keeps the connection for coming back. */
+    private void visit(Intent i) { away = open(i) && connected; }
 
     private void say(String text, String button, Runnable tap) {
         findViewById(R.id.card).setVisibility(text == null ? View.GONE : View.VISIBLE);

@@ -30,10 +30,14 @@ import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.Date;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 import io.github.muntashirakon.adb.AbsAdbConnectionManager;
+import io.github.muntashirakon.adb.AdbConnection;
 import io.github.muntashirakon.adb.AdbPairingRequiredException;
 import io.github.muntashirakon.adb.AdbStream;
 import io.github.muntashirakon.adb.android.AdbMdns;
@@ -41,6 +45,7 @@ import io.github.muntashirakon.adb.android.AdbMdns;
 /** Runs shell commands on this phone through its own Wireless debugging. */
 final class Adb extends AbsAdbConnectionManager {
     private static final String WIFI = "adb_wifi_enabled", END = "@@END";
+    private static final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor();
     private static Adb instance;
 
     private final Context app;
@@ -137,7 +142,21 @@ final class Adb extends AbsAdbConnectionManager {
         }
     }
 
+    /** Fails after 10 seconds, so a stuck command can't hold up the ones after it. */
     String run(String command) throws IOException, InterruptedException {
+        AdbConnection connection = getAdbConnection();
+        if (connection == null) throw new IOException("Not connected");
+        ScheduledFuture<?> limit = watchdog.schedule(() -> {
+            try { connection.close(); } catch (IOException ignored) { }
+        }, 10, TimeUnit.SECONDS);
+        try {
+            return read(command);
+        } finally {
+            limit.cancel(false);
+        }
+    }
+
+    private String read(String command) throws IOException, InterruptedException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (AdbStream stream = openStream("shell:" + command + "; echo " + END); InputStream in = stream.openInputStream()) {
             byte[] b = new byte[8192];

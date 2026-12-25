@@ -25,6 +25,7 @@ public class PairService extends Service {
     private AdbMdns find;
     private volatile int port;
     private volatile boolean busy;
+    private long alerted;
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         Bundle typed = i == null ? null : RemoteInput.getResultsFromIntent(i);
@@ -45,7 +46,11 @@ public class PairService extends Service {
     private void found(int p) {
         boolean shown = port <= 0 && p > 0;
         port = p;
-        if (shown && !busy) getSystemService(NotificationManager.class).notify(ID, Notification.Builder.recoverBuilder(this, ask(CODE_SHOWN)).setOnlyAlertOnce(false).build());
+        long now = SystemClock.elapsedRealtime();
+        // The same code can be announced again. Don't disturb someone typing it
+        if (!shown || busy || (alerted > 0 && now - alerted < 60_000)) return;
+        alerted = now;
+        getSystemService(NotificationManager.class).notify(ID, Notification.Builder.recoverBuilder(this, ask(CODE_SHOWN)).setOnlyAlertOnce(false).build());
     }
 
     private void pair(String code) {

@@ -27,7 +27,7 @@ jobs:
           GITHUB_RUN_NUMBER=99999 bash ./gradlew --no-daemon assembleRelease
       - name: Get the version people update from
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release download v1.1 -p '*.apk' -O old.apk
+        run: gh release download v1.2 -p '*.apk' -O old.apk
       - name: Make room for the emulator
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
       - name: Let the emulator use hardware speed

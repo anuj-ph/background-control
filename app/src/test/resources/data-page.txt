@@ -1,0 +1,88 @@
+  ACTIVITY com.android.settings/.datausage.AppDataUsageActivity 64c76cc pid=1458
+    View Hierarchy:
+      com.android.internal.policy.DecorView{b868b80 V.E...... R....... 0,0-1080,2400 aid=1073741829}[AppDataUsageActivity]
+        android.widget.LinearLayout{bca95b9 V.E...... ........ 0,0-1080,2400}
+          android.view.ViewStub{4f64dfe G.E...... ......I. 0,0-0,0 #1020202 android:id/action_mode_bar_stub}
+          android.widget.FrameLayout{916c95f V.E...... ........ 0,0-1080,2400 #1020002 android:id/content}
+            androidx.coordinatorlayout.widget.CoordinatorLayout{e88dfac V.E...... ........ 0,63-1080,2337 #7f0a0247 app:id/content_parent}
+              com.google.android.material.appbar.AppBarLayout{50d2ca9 V.E...... ........ 0,-323-1080,147 #7f0a00df app:id/app_bar}
+                com.google.android.material.appbar.CollapsingToolbarLayout{f75d475 V.ED..... ........ 0,0-1080,470 #7f0a0212 app:id/collapsing_toolbar}
+                  android.widget.Toolbar{3654c0a V.E...... ........ 21,323-1080,470 #7f0a005a app:id/action_bar}
+                    android.widget.LinearLayout{9089c7b G.E...... ......I. 0,0-0,0 #7f0a08c8 app:id/toolbar_buttons_container}
+                      com.google.android.material.button.MaterialButton{a7a4a98 GFED..C.. ......I. 0,0-0,0 #7f0a065b app:id/primary_button}
+                      com.google.android.material.button.MaterialButton{25c42f1 GFED..C.. ......I. 0,0-0,0 #7f0a071a app:id/secondary_button}
+                      com.google.android.material.button.MaterialButton{5141ed6 GFED..C.. ......I. 0,0-0,0 #7f0a0061 app:id/action_button}
+                      com.google.android.material.button.MaterialButton{a7a8557 GFED..C.. ......I. 0,0-0,0 #7f0a0072 app:id/action_icon_only_button}
+                    android.widget.TextView{3157844 V.ED..... ........ 189,38-189,109}
+                    android.widget.ImageButton{3611d2d VFED..C.. ........ 21,0-168,147}
+                    android.view.View{50b5262 V.ED..... ........ 189,0-1038,147}
+                    android.widget.ActionMenuView{2b81ff3 V.E...... ........ 1059,0-1059,147}
+              android.widget.FrameLayout{dedb22e V.E...... ........ 0,147-1080,2274 #7f0a0245 app:id/content_frame}
+                android.widget.LinearLayout{b13d4b0 V.E...... ........ 0,0-1080,2127}
+                  com.android.settings.widget.SettingsMainSwitchBar{25f5f29 GFE...C.. ......I. 0,0-0,0 #7f0a0867 app:id/switch_bar}
+                    android.widget.LinearLayout{45032ae V.E...... ......ID 0,0-0,0}
+                      android.widget.LinearLayout{62ac84f V.E...... ......I. 0,0-0,0 #7f0a03b4 app:id/frame}
+                        android.widget.RelativeLayout{5598bdc V.E...... ......I. 0,0-0,0}
+                          android.widget.TextView{7e5c4e5 V.ED..... ......ID 0,0-0,0 #7f0a0869 app:id/switch_text}
+                          android.widget.TextView{cf0cbba G.ED..... ......I. 0,0-0,0 #7f0a0868 app:id/switch_summary}
+                        com.google.android.material.materialswitch.MaterialSwitch{c759a6b V.ED..... ......I. 0,0-0,0 #1020040 android:id/switch_widget}
+                  android.widget.FrameLayout{512dcae V.E...... ........ 0,0-1080,2127 #7f0a0504 app:id/main_content}
+                    android.widget.LinearLayout{ce189c8 V.E..V... ........ 0,0-1080,2127 #7f0a0241 app:id/container_material}
+                      android.widget.FrameLayout{cb2ca61 G.E..V... ......ID 0,0-0,0 #7f0a062e app:id/pinned_header}
+                      android.widget.FrameLayout{9cfe986 V.E..V... ........ 0,0-1080,2127 #102003f android:id/list_container}
+                        android.widget.LinearLayout{a517247 G.E..V... ......I. 0,0-0,0 #7f0a04e7 app:id/loading_container}
+                          android.widget.ProgressBar{f697a74 V.ED.V... ......ID 0,0-0,0}
+                          android.widget.TextView{cf0ab9d V.ED.V... ......I. 0,0-0,0}
+                        androidx.recyclerview.widget.RecyclerView{f311812 V.ED..... ........ 0,0-1080,2127 #7f0a06b8 app:id/recycler_view}
+                          android.widget.RelativeLayout{d28ebe3 VFE..VC.. ........ 0,0-1080,386 #0}
+                            android.widget.LinearLayout{6ddc9e0 V.E..V... ........ 63,63-1017,386 #7f0a0339 app:id/entity_header_content}
+                              android.widget.FrameLayout{3316499 V.E..V... ........ 382,0-571,189 #102003e android:id/icon_frame}
+                                android.widget.ImageView{4a35e G.ED.V... ......ID 0,0-0,0 #7f0a0413 app:id/icon_background}
+                                android.widget.ImageView{474633f V.ED.V... ........ 0,0-189,189 #1020006 android:id/icon}
+                              android.widget.TextView{d85a40c V.ED.V... ........ 374,210-580,281 #1020016 android:id/title}
+                              com.android.settingslib.widget.CollapsableTextView{72ab155 G.E..V... ......I. 0,0-0,0 #7f0a020e app:id/collapsable_summary}
+                                androidx.constraintlayout.widget.ConstraintLayout{bf3976a V.E..V... ......I. 0,0-0,0}
+                                  android.widget.TextView{4d5f45b V.ED.V... ......I. 0,0-0,0 #1020016 android:id/title}
+                                  com.android.settingslib.widget.LinkableTextView{8eef4f8 GFED.VC.. ......I. 0,0-0,0 #7f0a073f app:id/settingslib_expressive_learn_more}
+                                  android.widget.LinearLayout{c320dd1 GFE..VC.. ......I. 0,0-0,0 #7f0a0211 app:id/collapse_button}
+                                    android.widget.ImageView{22bc036 V.ED.V... ......I. 0,0-0,0 #1020007 android:id/icon1}
+                                    android.widget.TextView{f57b37 V.ED.V... ......ID 0,0-0,0 #1020014 android:id/text1}
+                              android.widget.Space{79a68a4 V.ED.V... ........ 0,281-954,323 #7f0a0338 app:id/entity_header_bottom_spacer}
+                          androidx.compose.ui.platform.ComposeView{41c93d3 V.E..V... ........ 0,391-1080,1010 #0}
+                            androidx.compose.ui.platform.AndroidComposeView{e5e677a VFED.V... ........ 0,0-1080,619 aid=1073741826}
+                              android.view.View{d676b10 V.ED..... ........ 0,0-0,0}
+                          android.widget.LinearLayout{607a609 V....V... ........ 0,1047-1080,1047 #0}
+                          android.widget.LinearLayout{9cea00e VFE..VC.. ........ 0,1052-1080,1287 #0}
+                            android.widget.LinearLayout{a929a2f G.E..V... ......I. 0,0-0,0 #7f0a041d app:id/icon_frame}
+                              androidx.preference.internal.PreferenceImageView{ac0283c G.ED.V... ......I. 0,0-0,0 #1020006 android:id/icon}
+                            android.widget.RelativeLayout{a7b99c5 V.E..V... ........ 84,0-859,235}
+                              android.widget.TextView{2d8af1a V.ED.V... ........ 0,42-318,99 #1020016 android:id/title}
+                              android.widget.TextView{3b8aa4b V.ED.V... ........ 0,99-733,193 #1020010 android:id/summary}
+                              android.widget.TextView{a858c28 G.ED.V... ......I. 0,0-0,0 #7f0a009d app:id/additional_summary}
+                            android.widget.LinearLayout{a810d41 V.E..V... ........ 859,0-996,235 #1020018 android:id/widget_frame}
+                              com.google.android.material.materialswitch.MaterialSwitch{c42a2e6 V.ED.V... ........ 0,54-137,180 #7f0a0866 app:id/switchWidget aid=1073741827}
+                          android.widget.LinearLayout{9e5a027 VFE..VC.. ........ 0,1292-1080,1527 #0}
+                            android.widget.LinearLayout{2bb42d4 G.E..V... ......I. 0,0-0,0 #7f0a041d app:id/icon_frame}
+                              androidx.preference.internal.PreferenceImageView{c103c7d G.ED.V... ......I. 0,0-0,0 #1020006 android:id/icon}
+                            android.widget.RelativeLayout{b060772 V.E..V... ........ 84,0-859,235}
+                              android.widget.TextView{c0217c3 V.ED.V... ........ 0,42-583,99 #1020016 android:id/title}
+                              android.widget.TextView{3f3b840 V.ED.V... ........ 0,99-733,193 #1020010 android:id/summary}
+                              android.widget.TextView{2692379 G.ED.V... ......I. 0,0-0,0 #7f0a009d app:id/additional_summary}
+                            android.widget.LinearLayout{82928be V.E..V... ........ 859,0-996,235 #1020018 android:id/widget_frame}
+                              com.google.android.material.materialswitch.MaterialSwitch{4e46d1f V.ED.V... ........ 0,54-137,180 #7f0a0866 app:id/switchWidget aid=1073741828}
+                      android.widget.TextView{37c186c G.ED.V... ......I. 0,0-0,0 #1020004 android:id/empty}
+                      android.widget.LinearLayout{acf7e35 G.E..V... ......I. 0,0-0,0 #7f0a0870 app:id/tab_container}
+                        com.google.android.material.tabs.TabLayout{4cb12ca VFED.V... ......I. 0,0-0,0 #7f0a0871 app:id/tabs}
+                          com.google.android.material.tabs.TabLayout$SlidingTabIndicator{c6cbc3b V.ED.V... ......I. 0,0-0,0}
+                        androidx.viewpager2.widget.ViewPager2{c484f58 V.E..V... ......I. 0,0-0,0 #7f0a0926 app:id/view_pager}
+                          androidx.viewpager2.widget.ViewPager2$RecyclerViewImpl{906c8b1 VFED.V... ......I. 0,0-0,0 #1}
+                  android.widget.RelativeLayout{2ef9196 G.E...... ......I. 0,0-0,0 #7f0a01ae app:id/button_bar}
+                    android.widget.Button{e60e117 VFED..C.. ......I. 0,0-0,0 #7f0a0125 app:id/back_button}
+                    android.widget.LinearLayout{29f0904 V.E...... ......I. 0,0-0,0}
+                      android.widget.Button{f8e3eed GFED..C.. ......I. 0,0-0,0 #7f0a0777 app:id/skip_button}
+                      android.widget.Button{f0b3122 VFED..C.. ......I. 0,0-0,0 #7f0a05a7 app:id/next_button}
+              com.google.android.material.floatingtoolbar.FloatingToolbarLayout{81311cf G.E...... ......I. 0,0-0,0 #7f0a0398 app:id/floating_toolbar}
+                com.android.settingslib.collapsingtoolbar.widget.ScrollableToolbarItemLayout{30877b3 VFED..... ......I. 0,0-0,0 #7f0a0399 app:id/floating_toolbar_items}
+                  android.widget.LinearLayout{685b170 V.E...... ......I. 0,0-0,0}
+    Looper (main, tid 2) {f9cdce9}
+      mCreated=true mResumed=true mStopped=false    Active Fragments:

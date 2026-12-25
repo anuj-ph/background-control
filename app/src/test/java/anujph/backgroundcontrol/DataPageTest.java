@@ -1,33 +1,40 @@
 package anujph.backgroundcontrol;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
 public class DataPageTest {
-    private static String node(String pkg, boolean checkable, boolean checked, boolean enabled, String bounds) {
-        return "<node index=\"0\" text=\"\" package=\"" + pkg + "\" checkable=\"" + checkable + "\" checked=\"" + checked + "\" clickable=\"true\" enabled=\"" + enabled + "\" bounds=\"" + bounds + "\">";
+    /** Android 17's page, with Background data on. */
+    private static String page() throws IOException {
+        try (InputStream in = DataPageTest.class.getResourceAsStream("/data-page.txt")) { return new String(in.readAllBytes(), StandardCharsets.UTF_8); }
     }
 
-    private static final String ROW = node("com.android.settings", false, false, true, "[0,1300][1080,1500]");
-    private static final String SECOND = node("com.android.settings", true, true, true, "[859,1600][996,1700]");
+    private static final String FIRST = "MaterialSwitch{c42a2e6 V.ED.V...", SECOND = "MaterialSwitch{4e46d1f V.ED.V...";
 
-    @Test public void findsBackgroundData() {
-        assertTrue(DataPage.read(node("com.android.settings", true, true, true, "[1,1][3,3]") + SECOND).checked);
-        DataPage p = DataPage.read(ROW + node("com.android.settings", true, false, true, "[859,1381][996,1507]"));
-        assertFalse(p.checked);
-        assertEquals(927, p.x);
-        assertEquals(1444, p.y);
+    @Test public void findsBackgroundData() throws IOException {
+        assertArrayEquals(new int[]{927, 1379}, DataPage.read(page()));
+        // Android hides the second switch while the first is off
+        assertArrayEquals(new int[]{927, 1379}, DataPage.read(page().replace(SECOND, "MaterialSwitch{4e46d1f G.ED.V...")));
     }
 
-    @Test public void ignoresOtherScreens() {
+    @Test public void ignoresOtherScreens() throws IOException {
         assertNull(DataPage.read(""));
-        assertNull(DataPage.read(ROW + SECOND));
-        assertNull(DataPage.read(node("com.android.settings", true, false, true, "[1,1][3,3]") + SECOND));
-        assertNull(DataPage.read(node("anujph.backgroundcontrol", true, true, true, "[1,1][2,2]").repeat(2)));
-        assertNull(DataPage.read(node("com.android.settings", true, true, false, "[1,1][2,2]") + SECOND));
+        assertNull(DataPage.read("No activities match"));
+        assertNull(DataPage.read(page().replace("mResumed=true mStopped=false", "mResumed=false mStopped=true")));
+        assertNull(DataPage.read(page().replace("RecyclerView{f311812 V", "RecyclerView{f311812 G")));
+    }
+
+    @Test public void ignoresASwitchAndroidWontLetYouChange() throws IOException {
+        assertNull(DataPage.read(page().replace(FIRST, "MaterialSwitch{c42a2e6 V..D.V...")));
+    }
+
+    @Test public void picksThePageInFront() throws IOException {
+        assertArrayEquals(new int[]{927, 1379}, DataPage.read(page().replace("mResumed=true", "mResumed=false").replace("859,0", "500,0") + page()));
     }
 }
