@@ -161,10 +161,15 @@ for _ in range(4):
     if find('Go to Build number', tries=4, need=False) is not None: break
 shot('bounced')
 tap('Go to Build number'); time.sleep(6)
-# The uptime on this page keeps changing, so its text can't be read
-for _ in range(4): sh('input swipe 500 1900 500 500 300')
-time.sleep(3); shot('build-number')
-for _ in range(7): sh('input tap 400 740')
+dev_on = lambda: sh('settings get global development_settings_enabled').strip() == '1'
+for _ in range(3):
+    # The uptime on this page keeps changing, so its text can't be read
+    for _ in range(6): sh('input swipe 500 1900 500 500 300'); time.sleep(0.7)
+    time.sleep(2); shot('build-number')
+    for _ in range(7): sh('input tap 400 740')
+    time.sleep(2)
+    if dev_on(): break
+    if 'MyDeviceInfo' not in sh('dumpsys activity activities | grep -m1 topResumedActivity'): sh('input keyevent BACK'); time.sleep(3)
 until('Build number turns Developer options on', lambda: sh('settings get global development_settings_enabled').strip() == '1', 10)
 sh('input keyevent BACK'); time.sleep(4)
 tap('Pair')
@@ -172,6 +177,9 @@ for _ in range(4):
     if tap('Allow', tries=3, need=False) is None: break
 time.sleep(4); shot('after-pair')
 print('After Pair:', [n.get('text') for n in screen() if n.get('text')][:12])
+for i in range(24):
+    if find('Wireless debugging', tries=1, need=False) is not None: break
+    sh('input swipe 500 1000 500 1600 600' if i < 8 else 'input swipe 500 1600 500 1000 600')
 tap('Wireless debugging')
 tap('Use wireless debugging')
 tap('OK', tries=4, need=False)  # newer Android 17 asks this first
