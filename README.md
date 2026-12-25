@@ -19,6 +19,7 @@ Before pairing, Android only lets the app see background usage. Background data 
 ## Use
 
 - Flip a switch. Android keeps the setting after a restart, and if you uninstall this app.
+- **Background data** opens Android's own page for a moment, flips the switch there and comes back. Android cancels changes made any other way.
 - Tap an app to open its App info page.
 - **Background data** off stops mobile data and other metered networks in the background. Android still allows Wi-Fi.
 - **Background usage** off can delay notifications and stop alarms, music or syncing in that app.

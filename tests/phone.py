@@ -202,10 +202,21 @@ tap('Paired')
 until('Connected', lambda: any('background data' in (n.get('content-desc') or '') and n.get('enabled') == 'true' for n in screen()), 40)
 time.sleep(10); shot('list')  # Android's own notification covers the top for a moment
 search()
-for which, off in ('data', data_off), ('usage', usage_off):
-    if off() or switch(which).get('checked') != 'true': fail(f'{which} should start on')
-    press(switch(which)); until(f'{which} turned off', off, 15)
-    until(f'{which} switch shows off', lambda: switch(which).get('checked') == 'false', 10)
+
+
+def flip(which, on):
+    off = {'data': data_off, 'usage': usage_off}[which]
+    press(switch(which))
+    # No screen reads here: the app is reading Android's page itself
+    until(f"{which} turned {'on' if on else 'off'}", lambda: off() != on, 40)
+    until('back in the app', lambda: APP in sh('dumpsys activity activities | grep -m1 ResumedActivity'), 20)
+    time.sleep(3)
+    until(f'{which} switch follows', lambda: switch(which).get('checked') == ('true' if on else 'false'), 15)
+
+
+for which in 'data', 'usage':
+    if switch(which).get('checked') != 'true': fail(f'{which} should start on')
+    flip(which, False)
 if f'user,{pkg},' in sh('cmd deviceidle whitelist'): fail('still on the unrestricted list')
 shot('off')
 
@@ -218,10 +229,20 @@ for which in 'data', 'usage': press(android(which)); time.sleep(2)
 if data_off() or usage_off(): fail("Android's switches did not turn on")
 app()
 until('Reconnected by itself, both show on', lambda: all((lambda n: n is not None and n.get('checked') == 'true' and n.get('enabled') == 'true')(find(re.escape(name) + ', background ' + w, tries=1, need=False)) for w in ('data', 'usage')), 40)
-for which, off in ('data', data_off), ('usage', usage_off):
-    press(switch(which)); until(f'{which} turned off', off, 15)
-    press(switch(which)); until(f'{which} turned back on', lambda: not off(), 15)
+for which in 'data', 'usage': flip(which, False); flip(which, True)
 agree('data', True); agree('usage', True)
+
+# And they survive a restart
 app()
+until('Reconnected', lambda: switch('data').get('enabled') == 'true', 40)
+for which in 'data', 'usage': flip(which, False)
+sh('input keyevent HOME'); time.sleep(5)
+subprocess.run(['adb', 'reboot']); time.sleep(20); subprocess.run(['adb', 'wait-for-device'])
+until('Restarted', lambda: sh('getprop sys.boot_completed').strip() == '1', 240)
+time.sleep(60); sh('input keyevent 82')
+if not (data_off() and usage_off()): fail(f'lost in the restart: data off {data_off()}, usage off {usage_off()}')
+agree('data', False); agree('usage', False)
+app()
+until('Reconnected after the restart, both still off', lambda: all((lambda n: n is not None and n.get('checked') == 'false' and n.get('enabled') == 'true')(n) for n in [next((m for m in screen() if re.fullmatch('.*, background ' + w, m.get('content-desc') or '')  and m.get('checked') == 'false'), None) for w in ('data', 'usage')]), 60)
 sh('settings put secure ui_night_mode 2; cmd uimode night yes'); time.sleep(3); shot('dark')
 print('All good')

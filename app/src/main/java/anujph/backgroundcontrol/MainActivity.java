@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     private final Rows rows = new Rows();
     private List<App> all = new ArrayList<>(), shown = new ArrayList<>();
     private Limits limits;
-    private boolean started, connected, left;
+    private boolean started, connected, left, flipping;
     private long opened;
     private TextView message;
     private Button action;
@@ -91,12 +91,18 @@ public class MainActivity extends Activity {
         super.onStart();
         started = true;
         icons.execute(this::loadApps);
-        connect();
+        if (!flipping) connect();
     }
 
     @Override protected void onStop() {
         super.onStop();
-        started = connected = false;
+        started = false;
+        // Keep the connection while Android's page is in front
+        if (!flipping) shut();
+    }
+
+    private void shut() {
+        connected = false;
         rows.notifyDataSetChanged();
         if (!isChangingConfigurations()) shell.execute(() -> {
             try { Adb.get(this).shut(); } catch (Exception e) { Log.w("Main", e); }
@@ -171,6 +177,42 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 failed(e);
             }
+        });
+    }
+
+    /** Opens Android's page for the app, flips the switch there and comes back. */
+    private void changeData(App a, boolean on) {
+        if (flipping) { rows.notifyDataSetChanged(); return; }
+        try {
+            startActivity(new Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, Uri.fromParts("package", a.pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION));
+        } catch (RuntimeException e) {
+            rows.notifyDataSetChanged();
+            Toast.makeText(this, "Android has no background data page for this app", Toast.LENGTH_LONG).show();
+            return;
+        }
+        flipping = true;
+        shell.execute(() -> {
+            boolean done = false;
+            Limits now = null;
+            try {
+                Adb adb = Adb.get(this);
+                done = DataPage.flip(adb, a.uid, on);
+                if (done) adb.run("input keyevent BACK");
+                now = Limits.parse(adb.run(Limits.read(USER)));
+            } catch (Exception e) {
+                Log.w("Main", e);
+            }
+            boolean flipped = done;
+            Limits read = now;
+            runOnUiThread(() -> {
+                flipping = false;
+                if (read != null) limits = read;
+                rows.notifyDataSetChanged();
+                if (!flipped) Toast.makeText(this, "Change Background data here, then go back", Toast.LENGTH_LONG).show();
+                // Coming back reconnects, so only close if still on Android's page
+                if (started) { if (read == null) connect(); return; }
+                action.postDelayed(() -> { if (!started && !flipping) shut(); }, 1500);
+            });
         });
     }
 
@@ -266,7 +308,7 @@ public class MainActivity extends Activity {
             boolean known = limits != null, locked = known && limits.locked.contains(a.pkg);
             // System parts share one ID, which Android does not let be limited
             set(v, R.id.data, R.id.data_unknown, a.name + ", background data", connected && a.uid % 100_000 >= Process.FIRST_APPLICATION_UID,
-                    known ? !limits.dataOff.contains(a.uid) : null, on -> change(Limits.data(a.uid, on)));
+                    known ? !limits.dataOff.contains(a.uid) : null, on -> changeData(a, on));
             set(v, R.id.usage, R.id.usage_unknown, a.name + ", background usage", connected && !locked,
                     known ? (Boolean) (locked || !limits.usageOff.contains(a.pkg)) : usage(a), on -> change(Limits.usage(a.pkg, USER, a.targetSdk, on)));
             return v;
