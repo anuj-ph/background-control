@@ -4,11 +4,11 @@
     <ImageView android:id="@+id/icon" android:layout_width="36dp" android:layout_height="36dp" android:importantForAccessibility="no" />
     <TextView android:id="@+id/name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="14dp"
         android:paddingVertical="8dp" android:maxLines="2" android:ellipsize="end" android:textAppearance="@android:style/TextAppearance.DeviceDefault.Medium" android:textSize="16sp" />
-    <FrameLayout android:layout_width="84dp" android:layout_height="wrap_content">
+    <FrameLayout android:layout_width="84dp" android:layout_height="match_parent" android:importantForAccessibility="no">
         <Switch android:id="@+id/data" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:minHeight="48dp" />
         <TextView android:id="@+id/data_unknown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:text="@string/dash" android:contentDescription="@string/unknown" android:textSize="18sp" />
     </FrameLayout>
-    <FrameLayout android:layout_width="84dp" android:layout_height="wrap_content">
+    <FrameLayout android:layout_width="84dp" android:layout_height="match_parent" android:importantForAccessibility="no">
         <Switch android:id="@+id/usage" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:minHeight="48dp" />
         <TextView android:id="@+id/usage_unknown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:text="@string/dash" android:contentDescription="@string/unknown" android:textSize="18sp" />
     </FrameLayout>

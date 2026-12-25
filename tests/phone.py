@@ -16,7 +16,7 @@ def shot(name):
     shots += 1
     with open(f'phone/{shots:02}-{name}.png', 'wb') as f:
         f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
-    if name in ('setup', 'list', 'off', 'dark', 'old', 'before', 'bounced', 'build-number', 'after-pair', 'settings-usage', 'settings-data', 'code', 'by-hand', 'failed'):  # small copy in the log
+    if name in ('setup', 'list', 'off', 'dark', 'old', 'before', 'bounced', 'build-number', 'after-pair', 'settings-usage', 'settings-data', 'code', 'by-hand', 'long', 'failed'):  # small copy in the log
         from PIL import Image
         small = io.BytesIO()
         Image.open(f.name).convert('RGB').resize((400, 889)).save(small, 'JPEG', quality=55)
@@ -243,6 +243,41 @@ app()
 until('Reconnected by itself, both show on', lambda: all((lambda n: n is not None and n.get('checked') == 'true' and n.get('enabled') == 'true')(find(re.escape(name) + ', background ' + w, tries=1, need=False)) for w in ('data', 'usage')), 40)
 for which in 'data', 'usage': flip(which, False); flip(which, True)
 agree('data', True); agree('usage', True)
+
+# Switched off on Android's page, then back on in the app
+press(android('usage')); time.sleep(2)
+if not usage_off(): fail("Android's usage switch did not turn off")
+app(); until('Reconnected, usage shows off', lambda: switch('usage').get('enabled') == 'true' and switch('usage').get('checked') == 'false', 40)
+flip('usage', True); agree('usage', True)
+
+
+def long_list(expect):
+    """Taps each part of the usage switches in a list long enough for a scroll bar."""
+    sh(f'am force-stop {APP}'); app(); time.sleep(8); tap('System apps'); time.sleep(3)
+    until('Connected with a long list', lambda: any('background usage' in (n.get('content-desc') or '') and n.get('enabled') == 'true' for n in screen()), 40)
+    shot('long')
+    limited = lambda: set(sh('cmd appops query-op RUN_ANY_IN_BACKGROUND ignore').split())
+    rows = [list(map(int, re.findall(r'\d+', n.get('bounds')))) for n in screen() if 'background usage' in (n.get('content-desc') or '') and n.get('enabled') == 'true' and n.get('checked') == 'true'][:4]
+    width = int(re.search(r'(\d+)x\d+', sh('wm size')).group(1)); worked = 0
+    for (a, b, c, d) in rows:
+        for part, x in ('left', a + 6), ('middle', (a + c) // 2), ('right', c - 6), ('column edge', width - 45):
+            for _ in 'off', 'on':
+                before = limited(); sh(f'input tap {x} {(b + d) // 2}'); t = time.time()
+                while time.time() - t < 6 and limited() == before: pass
+                worked += limited() != before
+                if limited() == before: print('Long list: tap ignored,', part, 'at', x, 'of', width, '| still in app', APP in sh('dumpsys window | grep -m1 mCurrentFocus'), flush=True)
+                if APP not in sh('dumpsys window | grep -m1 mCurrentFocus'): sh('input keyevent BACK'); time.sleep(4)
+                time.sleep(0.5)
+    print('Long list:', worked, 'of', len(rows) * 8, 'taps worked', expect, flush=True)
+    for p in limited() - {'No', 'operations.'}: sh(f'cmd appops set {p} RUN_ANY_IN_BACKGROUND allow')
+    return worked == len(rows) * 8 and rows
+
+
+new = 'app/build/outputs/apk/release/app-release.apk'
+if not long_list('in this version'): fail('usage taps in a long list')
+print(subprocess.run(['adb', 'install', '-r', '-d', 'old.apk'], capture_output=True, text=True))
+long_list('in v1.3')
+print(subprocess.run(['adb', 'install', '-r', new], capture_output=True, text=True).stdout)
 
 # Many apps in a row, tapping the next as soon as the app is back
 # The window that gets taps, not just the one starting
