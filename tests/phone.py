@@ -174,6 +174,7 @@ time.sleep(4); shot('after-pair')
 print('After Pair:', [n.get('text') for n in screen() if n.get('text')][:12])
 tap('Wireless debugging')
 tap('Use wireless debugging')
+tap('OK', tries=4, need=False)  # newer Android 17 asks this first
 tap('Always allow on this network', tries=8, need=False)
 tap('Allow', tries=4, need=False)
 until('Wireless debugging is on', lambda: sh('settings get global adb_wifi_enabled').strip() == '1', 15)
