@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         started = true;
-        icons.execute(this::loadApps);
+        if (!flipping) icons.execute(this::loadApps);
         CloseReceiver.cancel(this);
         away = false;
         if (flipping) {
@@ -140,7 +140,11 @@ public class MainActivity extends Activity {
         }
         Collator order = Collator.getInstance();
         found.sort((x, y) -> order.compare(x.name, y.name));
-        runOnUiThread(() -> { all = found; filter(); });
+        runOnUiThread(() -> {
+            if (found.equals(all)) return;
+            all = found;
+            filter();
+        });
     }
 
     private void filter() {
@@ -238,6 +242,12 @@ public class MainActivity extends Activity {
             Limits now = null;
             try {
                 done = !manual && withRetry(adb -> DataPage.flip(adb, a.uid, on, () -> cameBack));
+                // Show it before coming back, so the next tap starts from the new setting
+                if (done) runOnUiThread(() -> {
+                    if (on) limits.dataOff.remove(a.uid);
+                    else limits.dataOff.add(a.uid);
+                    refresh();
+                });
                 if (done && !cameBack) {
                     leaving = true;
                     withRetry(adb -> { DataPage.leave(adb); return null; });
