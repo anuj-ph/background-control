@@ -16,13 +16,14 @@ import java.util.regex.Pattern;
  */
 final class DataPage {
     private static final String DUMP = "dumpsys activity com.android.settings/.datausage.AppDataUsageActivity";
+    private static final String IN_FRONT = "mResumed=true mStopped=false";
     // Android needs every brace escaped. Class{hash flags flags left,top-right,bottom #id name}. Each level is indented two more spaces
     private static final Pattern VIEW = Pattern.compile("( *)([\\w.$]+)\\{\\w+ (.)(.)(.)\\S* \\S+ (-?\\d+),(-?\\d+)-(-?\\d+),(-?\\d+)( [^\\}]*)?\\}.*");
 
     /** Where to tap for Background data, the first of the page's one or two switches. Null unless that page is in front and ready. */
     static int[] read(String dump) {
         for (String activity : dump.split("(?m)^ *ACTIVITY ")) {
-            if (!activity.contains("mResumed=true mStopped=false") || !activity.contains("View Hierarchy:")) continue;
+            if (!inFront(activity) || !activity.contains("View Hierarchy:")) continue;
             List<int[]> switches = new ArrayList<>();
             boolean ready = true;
             // Indent, left, top and visible (1 or 0) of each parent of the current line
@@ -71,10 +72,20 @@ final class DataPage {
         return isOn(adb, uid) == on;
     }
 
-    /** Goes back, if the page is still in front. */
+    /** Brings this app back over the page. Does nothing if you have already left the page. */
     static void leave(Adb adb) throws IOException, InterruptedException {
-        if (read(adb.run(DUMP)) != null) adb.run("input keyevent BACK");
+        for (int tries = 0; tries < 3; tries++) {
+            if (!inFront(adb.run(DUMP))) return;
+            // New task, clear top and single top: closes the page and shows the app as it was. Android can miss a Back press this soon
+            adb.run("cmd activity start-activity -f 0x34000000 -n anujph.backgroundcontrol/.MainActivity");
+            for (int i = 0; i < 15; i++) {
+                if (!inFront(adb.run(DUMP))) return;
+                Thread.sleep(100);
+            }
+        }
     }
+
+    static boolean inFront(String dump) { return dump.contains(IN_FRONT); }
 
     private static boolean isOn(Adb adb, int uid) throws IOException, InterruptedException {
         return !Limits.dataOff(adb.run(Limits.DATA_OFF)).contains(uid);

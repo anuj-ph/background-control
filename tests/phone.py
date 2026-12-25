@@ -194,14 +194,17 @@ if find('Enter code', tries=3, need=False) is None:
     tap('Expand', tries=3, need=False)
 tap('Enter code')
 time.sleep(3)
-for _ in range(5):  # a slow emulator drops keys
+for _ in range(8):  # a slow emulator drops keys
     for d in code: sh(f'input keyevent {7 + int(d)}')
     time.sleep(2)
     typed = [n.get('text') for n in screen() if 'EditText' in (n.get('class') or '')]
     print('Typed', typed, 'for', code)
     if code in typed: break
     if not typed:
-        tap('Enter code', tries=2, need=False); time.sleep(2); continue
+        # Some emulators draw the notification half hidden. Open the panel again
+        sh('cmd statusbar collapse'); time.sleep(2); sh('cmd statusbar expand-notifications'); time.sleep(3)
+        if _ % 2: tap('Expand', tries=2, need=False)
+        tap('Enter code', tries=3, need=False); time.sleep(2); continue
     sh('input keyevent ' + ' '.join(['67'] * 14))
 shot('typed')
 if tap('Send', tries=3, need=False) is None: sh('input keyevent ENTER')
