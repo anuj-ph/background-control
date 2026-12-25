@@ -409,6 +409,12 @@ public class MainActivity extends Activity {
             s.setVisibility(on == null ? View.INVISIBLE : View.VISIBLE);
             row.findViewById(unknown).setVisibility(on == null ? View.VISIBLE : View.GONE);
             s.setOnCheckedChangeListener((CompoundButton b, boolean now) -> changed.accept(now));
+            // The whole cell works, so a near miss doesn't open App info
+            View cell = (View) s.getParent();
+            cell.setOnClickListener(c -> {
+                if (enabled) s.toggle();
+                else if (connected) Toast.makeText(MainActivity.this, "Android doesn't allow changing this one", Toast.LENGTH_SHORT).show();
+            });
         }
 
         private void icon(ImageView v, String pkg) {

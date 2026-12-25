@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4
+
+- Fixes background usage switches ignoring taps in long lists. The fast scroll bar was taking them
+- Tapping anywhere in a switch's column works, instead of opening App info on a near miss
+- Says so when Android doesn't allow a change
+
 ## 1.3
 
 - Fixes switches getting stuck: the connection could wait forever for a reply it had already had
