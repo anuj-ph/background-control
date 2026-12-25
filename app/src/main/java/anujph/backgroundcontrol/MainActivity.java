@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     private long opened;
     private TextView message;
     private Button action;
+    private ListView list;
     private EditText search;
     private CheckBox system;
 
@@ -76,7 +77,7 @@ public class MainActivity extends Activity {
         action = findViewById(R.id.action);
         search = findViewById(R.id.search);
         system = findViewById(R.id.system);
-        ListView list = findViewById(R.id.list);
+        list = findViewById(R.id.list);
         list.setAdapter(rows);
         list.setOnItemClickListener((p, v, at, id) -> visit(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", shown.get(at).pkg, null))));
         system.setOnCheckedChangeListener((v, on) -> filter());
@@ -112,7 +113,7 @@ public class MainActivity extends Activity {
 
     private void shut() {
         connected = false;
-        rows.notifyDataSetChanged();
+        refresh();
         if (!isChangingConfigurations()) shell.execute(() -> {
             try { Adb.get(this).shut(); } catch (Exception e) { Log.w("Main", e); }
         });
@@ -147,6 +148,14 @@ public class MainActivity extends Activity {
         rows.notifyDataSetChanged();
     }
 
+    /** Updates the rows on screen where they are. Redrawing the list would drop a tap that is under way. */
+    private void refresh() {
+        for (int i = 0; i < list.getChildCount(); i++) {
+            int at = list.getFirstVisiblePosition() + i;
+            if (at < shown.size()) rows.getView(at, list.getChildAt(i), list);
+        }
+    }
+
     private void connect() {
         if (!Adb.prefs(this).getBoolean("paired", false)) { setUp(); return; }
         if (!Adb.onWifi(this)) { say("Connect to Wi-Fi to change settings. Android only allows this over Wi-Fi.", "Try again", this::connect); return; }
@@ -166,7 +175,7 @@ public class MainActivity extends Activity {
                     a.takeOver();
                     return Limits.parse(a.run(Limits.read(USER)));
                 });
-                ui(() -> { limits = now; connected = true; say(null, null, null); rows.notifyDataSetChanged(); });
+                ui(() -> { limits = now; connected = true; say(null, null, null); refresh(); });
             } catch (AdbPairingRequiredException e) {
                 Adb.prefs(this).edit().putBoolean("paired", false).apply();
                 ui(this::setUp);
@@ -200,7 +209,7 @@ public class MainActivity extends Activity {
                     return Limits.parse(adb.run(Limits.read(USER)));
                 });
                 // Show what Android now has, not what was tapped
-                ui(() -> { limits = now; rows.notifyDataSetChanged(); });
+                ui(() -> { limits = now; refresh(); });
             } catch (Exception e) {
                 failed(e);
             }
@@ -214,7 +223,7 @@ public class MainActivity extends Activity {
         flipping = true;
         if (!open(new Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, Uri.fromParts("package", a.pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))) {
             flipping = false;
-            rows.notifyDataSetChanged();
+            refresh();
             return;
         }
         // In split screen the page isn't where the tap would land
@@ -239,7 +248,7 @@ public class MainActivity extends Activity {
                 Runnable then = next;
                 next = null;
                 if (read != null) limits = read;
-                rows.notifyDataSetChanged();
+                refresh();
                 if (started) {
                     if (read == null) { connected = false; connect(); }
                     else if (then != null) then.run();
@@ -257,7 +266,7 @@ public class MainActivity extends Activity {
         try { Adb.get(this).disconnect(); } catch (Exception ignored) { }
         ui(() -> {
             connected = false;
-            rows.notifyDataSetChanged();
+            refresh();
             say("Lost the connection to Android.", "Reconnect", this::connect);
         });
     }

@@ -204,7 +204,7 @@ for _ in range(8):  # a slow emulator drops keys
         # Some emulators draw the notification half hidden. Open the panel again
         sh('cmd statusbar collapse'); time.sleep(2); sh('cmd statusbar expand-notifications'); time.sleep(3)
         if _ % 2: tap('Expand', tries=2, need=False)
-        tap('Enter code', tries=3, need=False); time.sleep(2); continue
+        tap('Enter code', tries=8, need=False); time.sleep(2); continue
     sh('input keyevent ' + ' '.join(['67'] * 14))
 shot('typed')
 if tap('Send', tries=3, need=False) is None: sh('input keyevent ENTER')
@@ -260,13 +260,13 @@ def spots():
     return found
 
 
-def quick(label, spot, off):
+def quick(label, spot, off, pause=1.0):
     before, t = blocked(), time.time()
     sh('input tap ' + spot)
     while time.time() - t < 25:
         if len(blocked()) == len(before) + (1 if off else -1) and in_app():
             print(f'OK: {label} {"off" if off else "on"} in {time.time() - t:.1f}s', flush=True)
-            time.sleep(0.4)
+            time.sleep(pause)
             return
     fail(f'{label} did not turn {"off" if off else "on"}: {before} -> {blocked()}, in app {in_app()}')
 
