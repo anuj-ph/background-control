@@ -29,7 +29,7 @@ def fail(why):
     open('phone/logcat.txt', 'w').write(subprocess.run(['adb', 'logcat', '-d'], capture_output=True, text=True, errors='replace').stdout)
     print('On screen:', [t for n in screen() for t in (n.get('text'), n.get('content-desc')) if t])
     log = open('phone/logcat.txt').read().splitlines()
-    print(*[l for l in log if re.search(r' E AndroidRuntime| [WE] (PairService|Adb|Main) *:|AdbDebuggingManager.*(air|key)|ForegroundService.*backgroundcontrol|START u0.*(backgroundcontrol|settings)|adbd *:.*(pair|tls|TLS|auth)', l)][-70:], sep='\n')
+    print(*[l for l in log if re.search(r' E AndroidRuntime| [WEI] (PairService|Adb|Main) *:|AdbDebuggingManager.*(air|key)|ForegroundService.*backgroundcontrol|START u0.*(backgroundcontrol|settings)|adbd *:.*(pair|tls|TLS|auth)', l)][-70:], sep='\n')
     sys.exit('FAILED: ' + why)
 
 
@@ -245,7 +245,8 @@ for which in 'data', 'usage': flip(which, False); flip(which, True)
 agree('data', True); agree('usage', True)
 
 # Many apps in a row, tapping the next as soon as the app is back
-in_app = lambda: APP + '/' in sh('dumpsys activity activities | grep -m1 topResumedActivity')
+# The window that gets taps, not just the one starting
+in_app = lambda: APP + '/' in sh('dumpsys window | grep -m1 mCurrentFocus')
 blocked = lambda: set(re.findall(r'\d+', sh('cmd netpolicy list restrict-background-blacklist')))
 ready = lambda: any('background data' in (n.get('content-desc') or '') and n.get('enabled') == 'true' for n in screen())
 
@@ -280,7 +281,7 @@ for off in True, False, True, False:
 # Two taps at once: the second waits its turn
 labels = list(at)
 sh(f'input tap {at[labels[0]]}; input tap {at[labels[1]]}'); time.sleep(12)
-print('Two at once:', len(blocked()), 'blocked, in app', in_app())
+print('Two at once:', len(blocked()), 'blocked, in app', in_app(), '| app got', [l.split('Main')[-1].strip(' :') for l in sh('logcat -d -s Main:I').splitlines() if 'Now:' in l or 'Next:' in l][-3:])
 for label in labels[:len(blocked())]: quick(label, at[label], False)
 
 # Going back before it is done must not lock the others

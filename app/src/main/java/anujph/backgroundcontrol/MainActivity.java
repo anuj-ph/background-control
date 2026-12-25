@@ -99,8 +99,12 @@ public class MainActivity extends Activity {
         icons.execute(this::loadApps);
         CloseReceiver.cancel(this);
         away = false;
-        if (!flipping) connect();
-        else if (!leaving) cameBack = true;
+        if (flipping) {
+            if (!leaving) cameBack = true;
+            return;
+        }
+        connect();
+        runNext();
     }
 
     @Override protected void onStop() {
@@ -218,6 +222,7 @@ public class MainActivity extends Activity {
 
     /** Opens Android's page for the app, flips the switch there and comes back. */
     private void changeData(App a, boolean on) {
+        Log.i("Main", (flipping ? "Next: " : "Now: ") + a.pkg + " data " + on);
         if (flipping) { next = () -> changeData(a, on); return; }
         cameBack = leaving = false;
         flipping = true;
@@ -245,20 +250,26 @@ public class MainActivity extends Activity {
             Limits read = now;
             runOnUiThread(() -> {
                 flipping = false;
-                Runnable then = next;
-                next = null;
                 if (read != null) limits = read;
                 refresh();
                 if (started) {
                     if (read == null) { connected = false; connect(); }
-                    else if (then != null) then.run();
+                    runNext();
                     return;
                 }
-                // Still on Android's page: coming back reads the setting again
+                // Still on Android's page, or not quite back yet. Coming back reads the setting again
                 away = true;
-                if (!flipped) Toast.makeText(this, "Change Background data here, then go back", Toast.LENGTH_LONG).show();
+                if (flipped) return;
+                next = null;
+                Toast.makeText(this, "Change Background data here, then go back", Toast.LENGTH_LONG).show();
             });
         });
+    }
+
+    private void runNext() {
+        Runnable r = next;
+        next = null;
+        if (r != null) r.run();
     }
 
     private void failed(Exception e) {
