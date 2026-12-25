@@ -16,8 +16,8 @@ import java.util.regex.Pattern;
  */
 final class DataPage {
     private static final String DUMP = "dumpsys activity com.android.settings/.datausage.AppDataUsageActivity";
-    // Class{hash flags flags left,top-right,bottom #id name}. Each level is indented two more spaces
-    private static final Pattern VIEW = Pattern.compile("( *)([\\w.$]+)\\{\\w+ (.)(.)(.)\\S* \\S+ (-?\\d+),(-?\\d+)-(-?\\d+),(-?\\d+)( [^}]*)?}.*");
+    // Android needs every brace escaped. Class{hash flags flags left,top-right,bottom #id name}. Each level is indented two more spaces
+    private static final Pattern VIEW = Pattern.compile("( *)([\\w.$]+)\\{\\w+ (.)(.)(.)\\S* \\S+ (-?\\d+),(-?\\d+)-(-?\\d+),(-?\\d+)( [^\\}]*)?\\}.*");
 
     /** Where to tap for Background data, the first of the page's one or two switches. Null unless that page is in front and ready. */
     static int[] read(String dump) {
