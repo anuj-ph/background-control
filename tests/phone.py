@@ -164,7 +164,7 @@ tap('Go to Build number'); time.sleep(6)
 # The uptime on this page keeps changing, so its text can't be read
 for _ in range(4): sh('input swipe 500 1900 500 500 300')
 time.sleep(3); shot('build-number')
-for _ in range(7): sh('input tap 400 2190')
+for _ in range(7): sh('input tap 400 740')
 until('Build number turns Developer options on', lambda: sh('settings get global development_settings_enabled').strip() == '1', 10)
 sh('input keyevent BACK'); time.sleep(4)
 tap('Pair')
