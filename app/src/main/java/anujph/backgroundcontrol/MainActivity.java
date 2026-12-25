@@ -276,6 +276,16 @@ public class MainActivity extends Activity {
         });
     }
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (e.getAction() != android.view.MotionEvent.ACTION_MOVE) Log.i("Main", "TOUCH " + e.getAction() + " " + (int) e.getX() + "," + (int) e.getY() + " flipping " + flipping + " connected " + connected);
+        return super.dispatchTouchEvent(e);
+    }
+
+    @Override public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        Log.i("Main", "FOCUS " + has);
+    }
+
     private void runNext() {
         Runnable r = next;
         next = null;

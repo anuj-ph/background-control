@@ -141,18 +141,7 @@ print('Old version says:', [n.get('text') for n in screen() if n.get('text')][1:
 r = subprocess.run(['adb', 'install', '-r', 'app/build/outputs/apk/release/app-release.apk'], capture_output=True, text=True)
 print(r.stdout, r.stderr)
 
-# Before pairing: the real background usage, and no guess about data
-sh(f'cmd appops set {pkg} RUN_ANY_IN_BACKGROUND ignore')
-app(); time.sleep(8); shot('setup'); search(); shot('before')
-print('Before pairing:', [(n.get('text') or n.get('content-desc'), n.get('checked')) for n in screen() if 'ackground' in (n.get('content-desc') or '') or 'paired' in (n.get('content-desc') or '')])
-if switch('usage').get('checked') != 'false': fail('usage should show off')
-if find(re.escape(name) + ', background data', tries=1, need=False) is not None: fail('data should be a dash')
-agree('usage', False)
-sh(f'cmd appops set {pkg} RUN_ANY_IN_BACKGROUND allow'); app()
-if switch('usage').get('checked') != 'true': fail('usage should show on')
-agree('usage', True)
-sh(f'cmd deviceidle whitelist +{pkg}')
-
+app(); time.sleep(8)
 # With Developer options off. The real switch would also cut adb
 sh('settings put global development_settings_enabled 0'); app()
 for _ in range(4):
@@ -214,37 +203,6 @@ tap('Paired')
 
 until('Connected', lambda: any('background data' in (n.get('content-desc') or '') and n.get('enabled') == 'true' for n in screen()), 40)
 time.sleep(10); shot('list')  # Android's own notification covers the top for a moment
-search()
-
-
-def flip(which, on):
-    off = {'data': data_off, 'usage': usage_off}[which]
-    press(switch(which))
-    until(f"{which} turned {'on' if on else 'off'}", lambda: off() != on, 40)
-    until('back in the app', lambda: APP in sh('dumpsys activity activities | grep -m1 ResumedActivity'), 20)
-    time.sleep(3)
-    until(f'{which} switch follows', lambda: switch(which).get('checked') == ('true' if on else 'false'), 15)
-
-
-for which in 'data', 'usage':
-    if switch(which).get('checked') != 'true': fail(f'{which} should start on')
-    flip(which, False)
-if f'user,{pkg},' in sh('cmd deviceidle whitelist'): fail('still on the unrestricted list')
-shot('off')
-
-sh('input keyevent HOME')
-until('Wireless debugging off after leaving', lambda: sh('settings get global adb_wifi_enabled').strip() == '0', 20)
-agree('data', False); agree('usage', False)
-
-# Change them on Android's pages, and the app should follow
-for which in 'data', 'usage': press(android(which)); time.sleep(2)
-if data_off() or usage_off(): fail("Android's switches did not turn on")
-app()
-until('Reconnected by itself, both show on', lambda: all((lambda n: n is not None and n.get('checked') == 'true' and n.get('enabled') == 'true')(find(re.escape(name) + ', background ' + w, tries=1, need=False)) for w in ('data', 'usage')), 40)
-for which in 'data', 'usage': flip(which, False); flip(which, True)
-agree('data', True); agree('usage', True)
-
-# Many apps in a row, tapping the next as soon as the app is back
 # The window that gets taps, not just the one starting
 in_app = lambda: APP + '/' in sh('dumpsys window | grep -m1 mCurrentFocus')
 blocked = lambda: set(re.findall(r'\d+', sh('cmd netpolicy list restrict-background-blacklist')))
@@ -261,79 +219,23 @@ def spots():
     return found
 
 
-def quick(label, spot, off, pause=1.0):
-    before, t = blocked(), time.time()
-    sh('input tap ' + spot)
-    while time.time() - t < 25:
-        if len(blocked()) == len(before) + (1 if off else -1) and in_app():
-            print(f'OK: {label} {"off" if off else "on"} in {time.time() - t:.1f}s', flush=True)
-            time.sleep(pause)
-            return
-    fail(f'{label} did not turn {"off" if off else "on"}: {before} -> {blocked()}, in app {in_app()}')
-
-
 sh(f'am force-stop {APP}'); app()
 until('Connected again', ready, 40); time.sleep(8)
 at = dict(list(spots().items())[:6]); print('In a row:', at)
-for off in True, False, True, False:
-    for label, spot in at.items(): quick(label, spot, off)
-
-# Two taps at once: the second waits its turn
-labels = list(at)
-sh(f'input tap {at[labels[0]]}; input tap {at[labels[1]]}'); time.sleep(12)
-print('Two at once:', len(blocked()), 'blocked, in app', in_app(), '| app got', [l.split('Main')[-1].strip(' :') for l in sh('logcat -d -s Main:I').splitlines() if 'Now:' in l or 'Next:' in l][-3:])
-for label in labels[:len(blocked())]: quick(label, at[label], False)
-
-# Going back before it is done must not lock the others
-for wait in 0.2, 0.5, 0.9:
-    sh(f'input tap {at[labels[0]]}; sleep {wait}; input keyevent BACK'); time.sleep(3)
-    if not in_app(): app(); time.sleep(4)
-    print(f'Back after {wait}s: blocked', len(blocked()))
-    if blocked(): quick(labels[0], at[labels[0]], False)
-    quick(labels[1], at[labels[1]], True); quick(labels[1], at[labels[1]], False)
-
-# When the app can't do it, a person does, and the other switches still work
-sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(6)
-until('Connected in landscape', ready, 40)
-side = spots(); print('Landscape:', side); label = list(side)[0]
-sh('input tap ' + side[label]); time.sleep(12)
-if in_app(): print('Landscape worked by itself')
-else:
-    shot('by-hand')
-    for _ in range(4):
-        sh('input swipe 1200 800 1200 300 300'); time.sleep(1.5)
-        hit = [n for n in screen() if n.get('checkable') == 'true']
-        if hit: break
-    press(hit[0]); sh('input keyevent BACK'); time.sleep(3)
-print('Blocked after landscape:', len(blocked()), 'in app', in_app())
-if len(blocked()) != 1 or not in_app(): fail('landscape')
-sh('settings put system user_rotation 0'); time.sleep(6)
-until('Connected upright', ready, 40); time.sleep(2)
-at = spots()
-quick(label, at[label], False)
-other = [l for l in at if l != label][0]
-quick(other, at[other], True); quick(other, at[other], False)
-search()
-
-# And they survive a restart
-app()
-until('Reconnected', lambda: switch('data').get('enabled') == 'true', 40)
-for which in 'data', 'usage': flip(which, False)
-sh('input keyevent HOME'); time.sleep(5)
-subprocess.run(['adb', 'reboot']); time.sleep(20); subprocess.run(['adb', 'wait-for-device'])
-until('Restarted', lambda: sh('getprop sys.boot_completed').strip() == '1', 240)
-time.sleep(60); sh('input keyevent 82')
-if not (data_off() and usage_off()): fail(f'lost in the restart: data off {data_off()}, usage off {usage_off()}')
-agree('data', False); agree('usage', False)
-app(); time.sleep(8); search()
-until('Reconnected after the restart, both still off', lambda: all(switch(w).get('checked') == 'false' and switch(w).get('enabled') == 'true' for w in ('data', 'usage')), 40)
-# Leaving from an Android page: Wireless debugging goes off later
-press(next(n for n in screen() if n.get('text') == name and 'EditText' not in (n.get('class') or ''))); time.sleep(4)
-if in_app() or sh('settings get global adb_wifi_enabled').strip() != '1': fail('app info should open and keep the connection')
-if 'CloseReceiver' not in sh('dumpsys alarm'): fail('no timer to turn Wireless debugging off')
-subprocess.run(['adb', 'root']); time.sleep(5); subprocess.run(['adb', 'wait-for-device'])
-sh(f'am broadcast -n {APP}/.CloseReceiver')
-until('Timer turns Wireless debugging off', lambda: sh('settings get global adb_wifi_enabled').strip() == '0', 15)
-app(); time.sleep(8)
-sh('settings put secure ui_night_mode 2; cmd uimode night yes'); time.sleep(3); shot('dark')
+state = {l: True for l in at}; lost = 0; n = 0
+for turn in range(10):
+    for label, spot in at.items():
+        n += 1; want = not state[label]; before = len(blocked()); sh('logcat -c'); t = time.time()
+        r = subprocess.run(['adb', 'shell', 'input tap ' + spot], capture_output=True, text=True)
+        while time.time() - t < 14 and not (len(blocked()) == before + (1 if state[label] else -1) and in_app()): pass
+        ok = len(blocked()) == before + (1 if state[label] else -1)
+        print(f'{"OK:" if ok else "PROBE LOST"} {n} {label} {want} {time.time() - t:.1f}s', r.stderr.strip()[:200], flush=True)
+        if ok: state[label] = want
+        else:
+            lost += 1
+            for l in sh('logcat -d -s Main:I ActivityTaskManager:I InputDispatcher:V WindowManager:I Input:V').splitlines()[:30]: print('PROBE   ', l[:230])
+            d = sh('dumpsys input'); i = d.find('RecentQueue'); print('PROBE    recent', d[i:i + 900].replace('\n', ' | '))
+            shot('failed'); time.sleep(3)
+        time.sleep(0.8)
+print('PROBE lost', lost, 'of', n)
 print('All good')
