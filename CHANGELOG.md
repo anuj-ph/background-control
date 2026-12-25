@@ -2,7 +2,9 @@
 
 ## 1.3
 
-- Background data flips faster and more reliably
+- Fixes switches getting stuck: the connection could wait forever for a reply it had already had
+- Background data flips faster
+- A tap is no longer lost while another switch is finishing
 - Going back early, or flipping Android's switch yourself, no longer locks the other switches
 - Keeps its connection while you visit an Android page, and reconnects by itself if it drops
 

@@ -53,23 +53,21 @@ final class DataPage {
 
     /** With the page opening or open. True once Android has the setting, whoever changed it. */
     static boolean flip(Adb adb, int uid, boolean on, BooleanSupplier stop) throws IOException, InterruptedException {
-        long end = System.currentTimeMillis() + 8_000;
+        long end = System.currentTimeMillis() + 8_000, tapped = 0;
         int[] last = null;
-        for (int taps = 0; System.currentTimeMillis() < end && !stop.getAsBoolean(); Thread.sleep(80)) {
-            if (isOn(adb, uid) == on) return true;
-            int[] at = taps < 2 ? read(adb.run(DUMP)) : null;
-            // Twice in the same place, so the page has stopped moving
-            if (at != null && Arrays.equals(at, last) && !stop.getAsBoolean()) {
-                adb.run("input tap " + at[0] + " " + at[1]);
-                taps++;
-                for (int i = 0; i < 20 && !stop.getAsBoolean(); i++) {
-                    if (isOn(adb, uid) == on) return true;
-                    Thread.sleep(100);
-                }
-                last = null;
-            } else last = at;
+        for (int taps = 0; System.currentTimeMillis() < end && !stop.getAsBoolean(); Thread.sleep(50)) {
+            String[] look = adb.run(Limits.DATA_OFF + "; echo @@; " + DUMP).split("@@", 2);
+            if (Limits.dataOff(look[0]).contains(uid) != on) return true;
+            int[] at = look.length == 2 ? read(look[1]) : null;
+            // Twice in the same place, so the page has stopped moving. Then time for Android to act on it
+            boolean still = at != null && Arrays.equals(at, last);
+            last = at;
+            if (!still || taps == 2 || System.currentTimeMillis() - tapped < 2_000) continue;
+            adb.run("input tap " + at[0] + " " + at[1]);
+            tapped = System.currentTimeMillis();
+            taps++;
         }
-        return isOn(adb, uid) == on;
+        return Limits.dataOff(adb.run(Limits.DATA_OFF)).contains(uid) != on;
     }
 
     /** Brings this app back over the page. Does nothing if you have already left the page. */
@@ -86,8 +84,4 @@ final class DataPage {
     }
 
     static boolean inFront(String dump) { return dump.contains(IN_FRONT); }
-
-    private static boolean isOn(Adb adb, int uid) throws IOException, InterruptedException {
-        return !Limits.dataOff(adb.run(Limits.DATA_OFF)).contains(uid);
-    }
 }

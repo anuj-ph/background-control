@@ -15,6 +15,6 @@ Merging without a new version makes no release. New builds install over old ones
 
 ## Libraries
 
-- [libadb-android](https://github.com/MuntashirAkon/libadb-android) (Apache-2.0)
+- [libadb-android](libadb/README.md) (Apache-2.0), kept here with one fix
 - [Conscrypt](https://github.com/google/conscrypt) (Apache-2.0)
 - [Bouncy Castle](https://www.bouncycastle.org) (MIT)
