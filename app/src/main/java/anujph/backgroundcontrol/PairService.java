@@ -20,7 +20,7 @@ import io.github.muntashirakon.adb.android.AdbMdns;
 
 /** Takes the pairing code in a notification, because Android cancels the code when you leave its screen. */
 public class PairService extends Service {
-    private static final String CODE = "code", CANCEL = "cancel";
+    private static final String CODE = "code";
     private static final String CODE_SHOWN = "Type the 6-digit code";
     private static final int ID = 1;
     private static final long GIVE_UP = 10 * 60_000;
@@ -43,7 +43,6 @@ public class PairService extends Service {
     }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
-        if (i != null && CANCEL.equals(i.getAction())) { giveUp(); return START_NOT_STICKY; }
         timer.removeCallbacksAndMessages(null);
         timer.postDelayed(this::giveUp, GIVE_UP);
         Bundle typed = i == null ? null : RemoteInput.getResultsFromIntent(i);
@@ -101,8 +100,7 @@ public class PairService extends Service {
     private Notification ask(String text) {
         PendingIntent reply = PendingIntent.getForegroundService(this, 1, new Intent(this, PairService.class), PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return note("Pair with Stop Background Apps", text).addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), "Enter code", reply)
-                .addRemoteInput(new RemoteInput.Builder(CODE).setLabel("6-digit code").build()).build())
-                .addAction(new Notification.Action.Builder(null, "Cancel", PendingIntent.getService(this, 2, new Intent(this, PairService.class).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE)).build()).build();
+                .addRemoteInput(new RemoteInput.Builder(CODE).setLabel("6-digit code").build()).build()).build();
     }
 
     private Notification.Builder note(String title, String text) {
