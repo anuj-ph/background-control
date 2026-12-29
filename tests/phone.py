@@ -138,7 +138,9 @@ sh('logcat -G 16M')
 print(subprocess.run(['adb', 'install', 'old.apk'], capture_output=True, text=True).stdout)
 app(); time.sleep(8); shot('old')
 print('Old version says:', [n.get('text') for n in screen() if n.get('text')][1:3])
-r = subprocess.run(['adb', 'install', '-r', 'app/build/outputs/apk/release/app-release.apk'], capture_output=True, text=True)
+# Each build has its own key, so a new version goes on fresh
+subprocess.run(['adb', 'uninstall', APP], capture_output=True)
+r = subprocess.run(['adb', 'install', 'app/build/outputs/apk/release/app-release.apk'], capture_output=True, text=True)
 print(r.stdout, r.stderr)
 
 # Before pairing: the real background usage, and no guess about data
@@ -192,8 +194,22 @@ code = next((n.get('text') for n in screen() if re.fullmatch(r'\d{6}', n.get('te
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('notification')
 if find('Enter code', tries=3, need=False) is None:
     tap('Expand', tries=3, need=False)
-tap('Enter code')
-time.sleep(3)
+
+
+def enter_code():
+    """Taps the notification's Enter code button until its text box opens."""
+    for _ in range(4):
+        b = next((n for n in screen() if (n.get('text') or '') == 'Enter code' and n.get('clickable') == 'true'), None) or find('Enter code', tries=5, need=False)
+        if b is None:
+            sh('cmd statusbar collapse'); time.sleep(2); sh('cmd statusbar expand-notifications'); time.sleep(3)
+            tap('Expand', tries=2, need=False); continue
+        press(b); time.sleep(2)
+        if any('EditText' in (n.get('class') or '') for n in screen()): return
+    print('Text box did not open', flush=True)
+
+
+enter_code()
+time.sleep(1)
 for _ in range(8):  # a slow emulator drops keys
     for d in code: sh(f'input keyevent {7 + int(d)}')
     time.sleep(2)
@@ -204,7 +220,7 @@ for _ in range(8):  # a slow emulator drops keys
         # Some emulators draw the notification half hidden. Open the panel again
         sh('cmd statusbar collapse'); time.sleep(2); sh('cmd statusbar expand-notifications'); time.sleep(3)
         if _ % 2: tap('Expand', tries=2, need=False)
-        tap('Enter code', tries=8, need=False); time.sleep(2); continue
+        enter_code(); continue
     sh('input keyevent ' + ' '.join(['67'] * 14))
 shot('typed')
 if tap('Send', tries=3, need=False) is None: sh('input keyevent ENTER')

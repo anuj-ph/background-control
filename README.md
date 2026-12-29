@@ -8,7 +8,7 @@ An Android app that lists your apps with two switches each: **Background data** 
 
 Made for Android 17, over Wi-Fi. It also installs on Android 16.
 
-1. Install `stop-background-apps.apk` from [Releases](../../releases).
+1. Install `stop-background-apps.apk` from [Releases](../../releases). For a new version, uninstall the old one first: each build has its own key.
 2. Tap **Pair**, open **Wireless debugging**, turn it on and tick **Always allow on this network**, or Android asks every time.
 3. Tap **Pair device with pairing code** and type the code in the notification that pops up.
 

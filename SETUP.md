@@ -6,7 +6,7 @@
 2. Open a pull request. It runs the tests and posts a test build under **Releases**.
 3. Try the test build, then merge. That posts the release.
 
-Merging without a new version makes no release. New builds install over old ones and keep the pairing.
+Merging without a new version makes no release. Each build is signed with a new throwaway key, so uninstall the old version before installing a new one. That also removes the pairing and the saved switches.
 
 ## Tests
 
