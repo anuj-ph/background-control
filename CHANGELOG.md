@@ -10,7 +10,7 @@
 - Wireless debugging goes off even if the app is closed while connecting or crashes
 - A late tap can no longer land on another app's switch if you come back early
 - Tapping a greyed-out switch says why, and a change that Android refuses is shown
-- **Pair again** when Android has forgotten the pairing, and pairing stops by itself after 10 minutes
+- **Pair again** when Android has forgotten the pairing, and pairing can be cancelled
 
 ## 1.4
 
