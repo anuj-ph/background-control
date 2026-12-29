@@ -198,13 +198,22 @@ if find('Enter code', tries=3, need=False) is None:
 
 def enter_code():
     """Taps the notification's Enter code button until its text box opens."""
+    box = lambda n: list(map(int, re.findall(r'\d+', n.get('bounds'))))
     for _ in range(4):
-        b = next((n for n in screen() if (n.get('text') or '') == 'Enter code' and n.get('clickable') == 'true'), None) or find('Enter code', tries=5, need=False)
-        if b is None:
+        # The screen can report a stale place for the button, so try each one, top first
+        found = sorted({tuple(box(n)) for n in screen() if 'Enter code' in ((n.get('text') or '') + (n.get('content-desc') or ''))}, key=lambda b: b[1])
+        if not found:
             sh('cmd statusbar collapse'); time.sleep(2); sh('cmd statusbar expand-notifications'); time.sleep(3)
             tap('Expand', tries=2, need=False); continue
-        press(b); time.sleep(2)
-        if any('EditText' in (n.get('class') or '') for n in screen()): return
+        for a, t, c, d in found:
+            if c <= a or d <= t: continue
+            sh(f'input tap {(a + c) // 2} {(t + d) // 2}'); print('Tapped Enter code at', a, t, c, d, flush=True); time.sleep(2)
+            if any('EditText' in (n.get('class') or '') for n in screen()): return
+        # Or where the screenshot shows it: just under the notification's text
+        text = next((box(n) for n in screen() if (n.get('text') or '').startswith('Type the 6-digit')), None)
+        if text:
+            sh(f'input tap {text[0] + 90} {text[3] + 60}'); print('Tapped under the code prompt', flush=True); time.sleep(2)
+            if any('EditText' in (n.get('class') or '') for n in screen()): return
     print('Text box did not open', flush=True)
 
 
