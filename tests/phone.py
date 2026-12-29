@@ -16,7 +16,7 @@ def shot(name):
     shots += 1
     with open(f'phone/{shots:02}-{name}.png', 'wb') as f:
         f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
-    if name in ('setup', 'list', 'off', 'dark', 'old', 'before', 'bounced', 'build-number', 'after-pair', 'settings-usage', 'settings-data', 'code', 'by-hand', 'long', 'failed'):  # small copy in the log
+    if name in ('setup', 'list', 'off', 'dark', 'old', 'before', 'bounced', 'build-number', 'after-pair', 'settings-usage', 'settings-data', 'code', 'by-hand', 'long', 'lost', 'restoring', 'more', 'failed'):  # small copy in the log
         from PIL import Image
         small = io.BytesIO()
         Image.open(f.name).convert('RGB').resize((400, 889)).save(small, 'JPEG', quality=55)
@@ -214,12 +214,23 @@ tap('Paired')
 
 until('Connected', lambda: any('background data' in (n.get('content-desc') or '') and n.get('enabled') == 'true' for n in screen()), 40)
 time.sleep(10); shot('list')  # Android's own notification covers the top for a moment
+
+# Android's page won't limit the Messages app, so this one shouldn't either
+press(find('Search apps')); sh('input text Messages'); time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
+sms = find('Messages, background usage', tries=3, need=False)
+print('Messages app:', None if sms is None else (sms.get('enabled'), sms.get('checked')), sh('cmd role get-role-holders android.app.role.SMS').strip())
+if sms is not None and 'messaging' in sh('cmd role get-role-holders android.app.role.SMS') and sms.get('enabled') != 'false': fail('Messages should be locked')
+press(find('Messages', tries=3)); sh('input keyevent ' + ' '.join(['67'] * 10)); time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
 search()
+warned = False
 
 
 def flip(which, on):
+    global warned
     off = {'data': data_off, 'usage': usage_off}[which]
     press(switch(which))
+    if which == 'usage' and not on and not warned:
+        tap('Turn off'); warned = True  # says once that push messages stop
     until(f"{which} turned {'on' if on else 'off'}", lambda: off() != on, 40)
     until('back in the app', lambda: APP in sh('dumpsys activity activities | grep -m1 ResumedActivity'), 20)
     time.sleep(3)
@@ -235,6 +246,27 @@ shot('off')
 sh('input keyevent HOME')
 until('Wireless debugging off after leaving', lambda: sh('settings get global adb_wifi_enabled').strip() == '0', 20)
 agree('data', False); agree('usage', False)
+
+# Both come on again behind the app's back, and Restore puts them back
+sh(f'cmd netpolicy remove restrict-background-blacklist {uid}; cmd appops set {pkg} RUN_ANY_IN_BACKGROUND allow')
+if data_off() or usage_off(): fail('could not turn them on for the test')
+app(); find('2 switches you turned off are on again.', tries=40); shot('lost')
+tap('Restore'); time.sleep(1); shot('restoring')
+until('Restored both', lambda: data_off() and usage_off(), 40)
+until('Nothing left to restore', lambda: find('.*you turned off.*', tries=1, need=False) is None and switch('data').get('checked') == 'false', 20)
+agree('data', False); agree('usage', False)
+
+# Everything on, then keep it
+app(); until('Connected before turning everything on', lambda: switch('usage').get('enabled') == 'true', 40)
+tap('More options'); shot('more'); tap('Turn everything on'); tap('Turn on')
+until('Everything on', lambda: not data_off() and not usage_off(), 40)
+if f'user,{pkg},' not in sh('cmd deviceidle whitelist'): fail('should be Unrestricted again')
+tap('Leave on', tries=20)
+until('Kept on', lambda: find('.*you turned off.*', tries=1, need=False) is None, 10)
+sh('input keyevent HOME'); time.sleep(5); app(); time.sleep(8)
+if find('.*you turned off.*', tries=1, need=False) is not None: fail('should not ask again after Leave on')
+until('Connected again after Leave on', lambda: switch('usage').get('enabled') == 'true', 40)
+for which in 'data', 'usage': flip(which, False)
 
 # Change them on Android's pages, and the app should follow
 for which in 'data', 'usage': press(android(which)); time.sleep(2)
@@ -273,11 +305,7 @@ def long_list(expect):
     return worked == len(rows) * 8 and rows
 
 
-new = 'app/build/outputs/apk/release/app-release.apk'
 if not long_list('in this version'): fail('usage taps in a long list')
-print(subprocess.run(['adb', 'install', '-r', '-d', 'old.apk'], capture_output=True, text=True))
-long_list('in v1.3')
-print(subprocess.run(['adb', 'install', '-r', new], capture_output=True, text=True).stdout)
 
 # Many apps in a row, tapping the next as soon as the app is back
 # The window that gets taps, not just the one starting

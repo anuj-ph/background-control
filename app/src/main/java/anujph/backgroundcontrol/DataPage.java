@@ -20,6 +20,10 @@ final class DataPage {
     // Android needs every brace escaped. Class{hash flags flags left,top-right,bottom #id name}. Each level is indented two more spaces
     private static final Pattern VIEW = Pattern.compile("( *)([\\w.$]+)\\{\\w+ (.)(.)(.)\\S* \\S+ (-?\\d+),(-?\\d+)-(-?\\d+),(-?\\d+)( [^\\}]*)?\\}.*");
 
+    /** Where and when this app last tapped. */
+    private static volatile int[] tap;
+    private static volatile long tappedAt;
+
     /** Where to tap for Background data, the first of the page's one or two switches. Null unless that page is in front and ready. */
     static int[] read(String dump) {
         for (String activity : dump.split("(?m)^ *ACTIVITY ")) {
@@ -63,11 +67,20 @@ final class DataPage {
             boolean still = at != null && Arrays.equals(at, last);
             last = at;
             if (!still || taps == 2 || System.currentTimeMillis() - tapped < 2_000) continue;
-            adb.run("input tap " + at[0] + " " + at[1]);
-            tapped = System.currentTimeMillis();
+            tap = at;
+            tappedAt = System.currentTimeMillis();
+            // Looks once more in the same command, in case you just left the page
+            adb.run(DUMP + " | grep '" + IN_FRONT + "' > /dev/null && input tap " + at[0] + " " + at[1]);
+            tapped = tappedAt = System.currentTimeMillis();
             taps++;
         }
         return Limits.dataOff(adb.run(Limits.DATA_OFF)).contains(uid) != on;
+    }
+
+    /** True for a tap this app meant for Android's page. It can still land here if you come back at that very moment. */
+    static boolean ownTap(float x, float y) {
+        int[] at = tap;
+        return at != null && System.currentTimeMillis() - tappedAt < 2_000 && Math.abs(x - at[0]) < 1 && Math.abs(y - at[1]) < 1;
     }
 
     /** Brings this app back over the page. Does nothing if you have already left the page. */

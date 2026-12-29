@@ -93,6 +93,8 @@ final class Adb extends AbsAdbConnectionManager {
         if (!canSwitchDebugging(c)) return;
         Settings.Global.putInt(c.getContentResolver(), WIFI, 1);
         prefs(c).edit().putBoolean("ours", true).apply();
+        // Even if the app is closed or crashes before it can turn it off
+        CloseReceiver.later(c);
     }
 
     static boolean onWifi(Context c) {
@@ -132,6 +134,7 @@ final class Adb extends AbsAdbConnectionManager {
         if (canSwitchDebugging(app)) return;
         run("pm grant " + app.getPackageName() + " android.permission.WRITE_SECURE_SETTINGS");
         prefs(app).edit().putBoolean("ours", canSwitchDebugging(app)).apply();
+        CloseReceiver.later(app);
     }
 
     void shut() {
@@ -139,6 +142,7 @@ final class Adb extends AbsAdbConnectionManager {
         if (prefs(app).getBoolean("ours", false) && canSwitchDebugging(app)) {
             Settings.Global.putInt(app.getContentResolver(), WIFI, 0);
             prefs(app).edit().remove("ours").apply();
+            CloseReceiver.cancel(app);
         }
     }
 

@@ -12,6 +12,8 @@ final class Limits {
     final Set<String> usageOff = new HashSet<>();
     /** Android always lets these run, so their usage switch does nothing. */
     final Set<String> locked = new HashSet<>();
+    /** Apps you set to Unrestricted battery use. */
+    final Set<String> unrestricted = new HashSet<>();
 
     static String read(int user) {
         return DATA_OFF + "; echo " + CUT
@@ -19,13 +21,13 @@ final class Limits {
                 + "; cmd deviceidle whitelist";
     }
 
-    /** The same changes Android's own switch makes. */
-    static String usage(String pkg, int user, int targetSdk, boolean on) {
+    /** The same changes Android's own switch makes. Turning it off ends Unrestricted, so turning it on can bring that back. */
+    static String usage(String pkg, int user, int targetSdk, boolean on, boolean unrestricted) {
         String set = "cmd appops set --user " + user + " " + pkg + " ";
         String mode = on ? " allow" : " ignore";
         return set + "RUN_ANY_IN_BACKGROUND" + mode
-                + (targetSdk < 26 ? "; " + set + "RUN_IN_BACKGROUND" + mode : "")
-                + (on ? "" : "; cmd deviceidle whitelist -" + pkg);
+                + (targetSdk < 26 ? " && " + set + "RUN_IN_BACKGROUND" + mode : "")
+                + (on && !unrestricted ? "" : " && cmd deviceidle whitelist " + (on ? "+" : "-") + pkg);
     }
 
     static Set<Integer> dataOff(String out) {
@@ -45,6 +47,7 @@ final class Limits {
         for (String s : part[2].split("\\R")) {
             String[] f = s.trim().split(",");
             if (f.length == 3 && f[0].equals("system")) l.locked.add(f[1]);
+            if (f.length == 3 && f[0].equals("user")) l.unrestricted.add(f[1]);
         }
         return l;
     }
