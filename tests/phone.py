@@ -189,6 +189,8 @@ tap('Always allow on this network', tries=8, need=False)
 tap('Allow', tries=4, need=False)
 until('Wireless debugging is on', lambda: sh('settings get global adb_wifi_enabled').strip() == '1', 15)
 tap('Pair device with pairing code')
+# With animations off, Android 17 leaves the notification panel half drawn, with its buttons away from where it says they are
+sh('settings put global animator_duration_scale 1')
 time.sleep(2); shot('code')
 code = next((n.get('text') for n in screen() if re.fullmatch(r'\d{6}', n.get('text') or '')), None) or fail('no pairing code')
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('notification')
@@ -205,13 +207,10 @@ def enter_code():
         if not found:
             sh('cmd statusbar collapse'); time.sleep(2); sh('cmd statusbar expand-notifications'); time.sleep(3)
             tap('Expand', tries=2, need=False); continue
-        # Android 17's panel can report the button lower than it draws it, by about 210 pixels on this emulator
         for a, t, c, d in found:
             if c <= a or d <= t: continue
-            for up in (0, 210, 150, 270):
-                if find('Enter code', tries=2, need=False) is None: break
-                sh(f'input tap {(a + c) // 2} {(t + d) // 2 - up}'); print('Tapped Enter code at', a, t, c, d, 'moved up', up, flush=True); time.sleep(2)
-                if any('EditText' in (n.get('class') or '') for n in screen()): return
+            sh(f'input tap {(a + c) // 2} {(t + d) // 2}'); print('Tapped Enter code at', a, t, c, d, flush=True); time.sleep(2)
+            if any('EditText' in (n.get('class') or '') for n in screen()): return
     print('Text box did not open', flush=True)
 
 
@@ -232,6 +231,7 @@ for _ in range(8):  # a slow emulator drops keys
 shot('typed')
 if tap('Send', tries=3, need=False) is None: sh('input keyevent ENTER')
 until('Paired', lambda: any((n.get('text') or '') == 'Paired' for n in screen()), 25)
+sh('settings put global animator_duration_scale 0')
 shot('paired')
 tap('Paired')
 
