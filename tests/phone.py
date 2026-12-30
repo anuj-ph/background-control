@@ -16,7 +16,7 @@ def shot(name):
     shots += 1
     with open(f'phone/{shots:02}-{name}.png', 'wb') as f:
         f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
-    if name in ('setup', 'list', 'off', 'dark', 'old', 'before', 'bounced', 'build-number', 'after-pair', 'settings-usage', 'settings-data', 'code', 'by-hand', 'long', 'lost', 'restoring', 'more', 'failed'):  # small copy in the log
+    if name in ('setup', 'list', 'off', 'dark', 'old', 'before', 'bounced', 'build-number', 'after-pair', 'settings-usage', 'settings-data', 'code', 'notification', 'typed', 'by-hand', 'long', 'lost', 'restoring', 'more', 'failed'):  # small copy in the log
         from PIL import Image
         small = io.BytesIO()
         Image.open(f.name).convert('RGB').resize((400, 889)).save(small, 'JPEG', quality=55)
@@ -205,15 +205,13 @@ def enter_code():
         if not found:
             sh('cmd statusbar collapse'); time.sleep(2); sh('cmd statusbar expand-notifications'); time.sleep(3)
             tap('Expand', tries=2, need=False); continue
+        # Android 17's panel can report the button lower than it draws it, by about 210 pixels on this emulator
         for a, t, c, d in found:
             if c <= a or d <= t: continue
-            sh(f'input tap {(a + c) // 2} {(t + d) // 2}'); print('Tapped Enter code at', a, t, c, d, flush=True); time.sleep(2)
-            if any('EditText' in (n.get('class') or '') for n in screen()): return
-        # Or where the screenshot shows it: just under the notification's text
-        text = next((box(n) for n in screen() if (n.get('text') or '').startswith('Type the 6-digit')), None)
-        if text:
-            sh(f'input tap {text[0] + 90} {text[3] + 60}'); print('Tapped under the code prompt', flush=True); time.sleep(2)
-            if any('EditText' in (n.get('class') or '') for n in screen()): return
+            for up in (0, 210, 150, 270):
+                if find('Enter code', tries=2, need=False) is None: break
+                sh(f'input tap {(a + c) // 2} {(t + d) // 2 - up}'); print('Tapped Enter code at', a, t, c, d, 'moved up', up, flush=True); time.sleep(2)
+                if any('EditText' in (n.get('class') or '') for n in screen()): return
     print('Text box did not open', flush=True)
 
 
