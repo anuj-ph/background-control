@@ -15,6 +15,7 @@ public class LimitsTest {
         assertEquals(Set.of(10123, 10200), l.dataOff);
         assertEquals(Set.of("com.a", "com.b_c"), l.usageOff);
         assertEquals(Set.of("com.google.android.gms"), l.locked);
+        assertEquals(Set.of("com.y"), l.unrestricted);
     }
 
     @Test public void readsNoLimits() {
@@ -28,8 +29,9 @@ public class LimitsTest {
         assertThrows(IllegalArgumentException.class, () -> Limits.parse(""));
     }
 
-    @Test public void onlyLeavesUnrestrictedListWhenTurnedOff() {
-        assertEquals("cmd appops set --user 0 com.a RUN_ANY_IN_BACKGROUND ignore; cmd deviceidle whitelist -com.a", Limits.usage("com.a", 0, 35, false));
-        assertFalse(Limits.usage("com.a", 0, 35, true).contains("whitelist"));
+    @Test public void turningOffEndsUnrestrictedAndTurningOnBringsItBack() {
+        assertEquals("cmd appops set --user 0 com.a RUN_ANY_IN_BACKGROUND ignore && cmd deviceidle whitelist -com.a", Limits.usage("com.a", 0, 35, false, true));
+        assertEquals("cmd appops set --user 0 com.a RUN_ANY_IN_BACKGROUND allow && cmd deviceidle whitelist +com.a", Limits.usage("com.a", 0, 35, true, true));
+        assertFalse(Limits.usage("com.a", 0, 35, true, false).contains("whitelist"));
     }
 }

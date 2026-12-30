@@ -1,6 +1,7 @@
 package anujph.backgroundcontrol;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
@@ -32,6 +33,10 @@ public class DataPageTest {
 
     @Test public void ignoresASwitchAndroidWontLetYouChange() throws IOException {
         assertNull(DataPage.read(page().replace(FIRST, "MaterialSwitch{c42a2e6 V..D.V...")));
+    }
+
+    @Test public void takesNoTapForItsOwnBeforeItHasTapped() {
+        assertFalse(DataPage.ownTap(927, 1379));
     }
 
     @Test public void picksThePageInFront() throws IOException {

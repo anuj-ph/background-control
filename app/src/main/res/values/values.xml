@@ -3,6 +3,8 @@
     <string name="app_name">Stop Background Apps</string>
     <string name="search">Search apps</string>
     <string name="system">System apps</string>
+    <string name="only_off">Turned off only</string>
+    <string name="more">More options</string>
     <string name="data">Background\ndata</string>
     <string name="usage">Background\nusage</string>
     <string name="dash">–</string>

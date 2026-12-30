@@ -10,7 +10,9 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.drawable.Icon;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 
@@ -18,16 +20,32 @@ import io.github.muntashirakon.adb.android.AdbMdns;
 
 /** Takes the pairing code in a notification, because Android cancels the code when you leave its screen. */
 public class PairService extends Service {
-    private static final String CODE = "code";
+    private static final String CODE = "code", CANCEL = "cancel";
     private static final String CODE_SHOWN = "Type the 6-digit code";
     private static final int ID = 1;
+    private static final long GIVE_UP = 10 * 60_000;
 
+    static volatile boolean running;
+    private final Handler timer = new Handler(Looper.getMainLooper());
     private AdbMdns find;
     private volatile int port;
     private volatile boolean busy;
     private long alerted;
 
+    @Override public void onCreate() {
+        super.onCreate();
+        running = true;
+    }
+
+    private void giveUp() {
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+    }
+
     @Override public int onStartCommand(Intent i, int flags, int id) {
+        if (i != null && CANCEL.equals(i.getAction())) { giveUp(); return START_NOT_STICKY; }
+        timer.removeCallbacksAndMessages(null);
+        timer.postDelayed(this::giveUp, GIVE_UP);
         Bundle typed = i == null ? null : RemoteInput.getResultsFromIntent(i);
         String code = typed == null ? "" : String.valueOf(typed.getCharSequence(CODE)).replaceAll("\\D", "");
         startForeground(ID, typed == null ? ask(port > 0 ? CODE_SHOWN : "Tap Pair device with pairing code") : note("Pairing…", null).build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
@@ -83,7 +101,8 @@ public class PairService extends Service {
     private Notification ask(String text) {
         PendingIntent reply = PendingIntent.getForegroundService(this, 1, new Intent(this, PairService.class), PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return note("Pair with Stop Background Apps", text).addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), "Enter code", reply)
-                .addRemoteInput(new RemoteInput.Builder(CODE).setLabel("6-digit code").build()).build()).build();
+                .addRemoteInput(new RemoteInput.Builder(CODE).setLabel("6-digit code").build()).build())
+                .addAction(new Notification.Action.Builder(null, "Cancel", PendingIntent.getService(this, 2, new Intent(this, PairService.class).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE)).build()).build();
     }
 
     private Notification.Builder note(String title, String text) {
@@ -95,6 +114,8 @@ public class PairService extends Service {
     }
 
     @Override public void onDestroy() {
+        running = false;
+        timer.removeCallbacksAndMessages(null);
         if (find != null) find.stop();
         super.onDestroy();
     }

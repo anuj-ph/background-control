@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5
+
+- Saves every switch you turn off. If any come on again, such as after a restart, one tap on **Restore** puts them back
+- **Turned off only** shows just the apps you have limited, and **Turn everything on** is in the ⋮ menu
+- The Phone, Messages and device admin apps can't be turned off, the same as on Android's own page
+- Says once that turning off background usage stops push messages
+- Turning background usage back on brings back **Unrestricted** battery use, if the app had it
+- Wireless debugging goes off even if the app is closed while connecting or crashes
+- A late tap can no longer land on another app's switch if you come back early
+- Tapping a greyed-out switch says why, and a change that Android refuses is shown
+- **Pair again** when Android has forgotten the pairing, and pairing can be cancelled
+
 ## 1.4
 
 - Fixes background usage switches ignoring taps in long lists. The fast scroll bar was taking them
