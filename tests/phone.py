@@ -16,7 +16,7 @@ def shot(name):
     shots += 1
     with open(f'phone/{shots:02}-{name}.png', 'wb') as f:
         f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
-    if name in ('setup', 'list', 'off', 'dark', 'old', 'before', 'bounced', 'build-number', 'after-pair', 'settings-usage', 'settings-data', 'code', 'by-hand', 'long', 'lost', 'restoring', 'more', 'failed'):  # small copy in the log
+    if name in ('setup', 'list', 'off', 'dark', 'old', 'before', 'bounced', 'build-number', 'after-pair', 'settings-usage', 'settings-data', 'code', 'notification', 'typed', 'by-hand', 'long', 'lost', 'restoring', 'more', 'failed'):  # small copy in the log
         from PIL import Image
         small = io.BytesIO()
         Image.open(f.name).convert('RGB').resize((400, 889)).save(small, 'JPEG', quality=55)
@@ -128,9 +128,16 @@ def app():
     sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3)
 
 
-def search():
-    press(find('Search apps|' + re.escape(name)))
-    if find('Search apps', tries=1, need=False) is not None: sh(f'input text {name}')
+def search(text=None):
+    """Types in the search box, after clearing what is there."""
+    for _ in range(15):
+        box = next((n for n in screen() if 'EditText' in (n.get('class') or '') or (n.get('text') or '') == 'Search apps'), None)
+        if box is not None: break
+        time.sleep(1)
+    else:
+        fail('no search box on screen')
+    press(box); sh('input keyevent MOVE_END ' + ' '.join(['67'] * 30))
+    sh(f'input text {text or name}')
     time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
 
 
@@ -189,6 +196,8 @@ tap('Always allow on this network', tries=8, need=False)
 tap('Allow', tries=4, need=False)
 until('Wireless debugging is on', lambda: sh('settings get global adb_wifi_enabled').strip() == '1', 15)
 tap('Pair device with pairing code')
+# With animations off, Android 17 leaves the notification panel half drawn, with its buttons away from where it says they are
+sh('settings put global animator_duration_scale 1')
 time.sleep(2); shot('code')
 code = next((n.get('text') for n in screen() if re.fullmatch(r'\d{6}', n.get('text') or '')), None) or fail('no pairing code')
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('notification')
@@ -208,11 +217,6 @@ def enter_code():
         for a, t, c, d in found:
             if c <= a or d <= t: continue
             sh(f'input tap {(a + c) // 2} {(t + d) // 2}'); print('Tapped Enter code at', a, t, c, d, flush=True); time.sleep(2)
-            if any('EditText' in (n.get('class') or '') for n in screen()): return
-        # Or where the screenshot shows it: just under the notification's text
-        text = next((box(n) for n in screen() if (n.get('text') or '').startswith('Type the 6-digit')), None)
-        if text:
-            sh(f'input tap {text[0] + 90} {text[3] + 60}'); print('Tapped under the code prompt', flush=True); time.sleep(2)
             if any('EditText' in (n.get('class') or '') for n in screen()): return
     print('Text box did not open', flush=True)
 
@@ -234,6 +238,7 @@ for _ in range(8):  # a slow emulator drops keys
 shot('typed')
 if tap('Send', tries=3, need=False) is None: sh('input keyevent ENTER')
 until('Paired', lambda: any((n.get('text') or '') == 'Paired' for n in screen()), 25)
+sh('settings put global animator_duration_scale 0')
 shot('paired')
 tap('Paired')
 
@@ -241,11 +246,10 @@ until('Connected', lambda: any('background data' in (n.get('content-desc') or ''
 time.sleep(10); shot('list')  # Android's own notification covers the top for a moment
 
 # Android's page won't limit the Messages app, so this one shouldn't either
-press(find('Search apps')); sh('input text Messages'); time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
+search('Messages')
 sms = find('Messages, background usage', tries=3, need=False)
 print('Messages app:', None if sms is None else (sms.get('enabled'), sms.get('checked')), sh('cmd role get-role-holders android.app.role.SMS').strip())
 if sms is not None and 'messaging' in sh('cmd role get-role-holders android.app.role.SMS') and sms.get('enabled') != 'false': fail('Messages should be locked')
-press(find('Messages', tries=3)); sh('input keyevent ' + ' '.join(['67'] * 10)); time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
 search()
 warned = False
 
