@@ -128,9 +128,11 @@ def app():
     sh(f'am start -W -n {APP}/.MainActivity'); time.sleep(3)
 
 
-def search():
-    press(find('Search apps|' + re.escape(name)))
-    if find('Search apps', tries=1, need=False) is not None: sh(f'input text {name}')
+def search(text=None):
+    """Types in the search box, after clearing what is there."""
+    box = next((n for n in screen() if 'EditText' in (n.get('class') or '')), None) or find('Search apps')
+    press(box); sh('input keyevent MOVE_END ' + ' '.join(['67'] * 30))
+    sh(f'input text {text or name}')
     time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
 
 
@@ -239,11 +241,10 @@ until('Connected', lambda: any('background data' in (n.get('content-desc') or ''
 time.sleep(10); shot('list')  # Android's own notification covers the top for a moment
 
 # Android's page won't limit the Messages app, so this one shouldn't either
-press(find('Search apps')); sh('input text Messages'); time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
+search('Messages')
 sms = find('Messages, background usage', tries=3, need=False)
 print('Messages app:', None if sms is None else (sms.get('enabled'), sms.get('checked')), sh('cmd role get-role-holders android.app.role.SMS').strip())
 if sms is not None and 'messaging' in sh('cmd role get-role-holders android.app.role.SMS') and sms.get('enabled') != 'false': fail('Messages should be locked')
-press(find('Messages', tries=3)); sh('input keyevent ' + ' '.join(['67'] * 10)); time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
 search()
 warned = False
 
