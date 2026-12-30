@@ -130,7 +130,12 @@ def app():
 
 def search(text=None):
     """Types in the search box, after clearing what is there."""
-    box = next((n for n in screen() if 'EditText' in (n.get('class') or '')), None) or find('Search apps')
+    for _ in range(15):
+        box = next((n for n in screen() if 'EditText' in (n.get('class') or '') or (n.get('text') or '') == 'Search apps'), None)
+        if box is not None: break
+        time.sleep(1)
+    else:
+        fail('no search box on screen')
     press(box); sh('input keyevent MOVE_END ' + ' '.join(['67'] * 30))
     sh(f'input text {text or name}')
     time.sleep(1); sh('input keyevent BACK'); time.sleep(1)
